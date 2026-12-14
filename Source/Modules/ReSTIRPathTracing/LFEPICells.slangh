@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Included inside LFEPINominal. A cell bit denotes its one physical representative.
+StructuredBuffer<uint> cellRepresentatives;
+uint cellSize, cellColumns, cellRows;
+#if LF_NOMINAL_PROJECTED_CELLS
+#include "LFEPIProjectedCells.slangh"
+#else
+StructuredBuffer<uint> cellRowPrefixes;
+uint cellWords;
+
+uint representativeMask(uint view, uint cy, uint word, uint a, uint b,
+    uint firstRow, uint pastRow, uint target, uint targetView, uint stride)
+{
+    uint rowView = view * cellRows + cy;
+    uint lo = firstRow > cy * cellSize ? firstRow - cy * cellSize : 0u;
+    uint hi = min(cellSize, pastRow - cy * cellSize);
+    uint base = rowView * (cellSize + 1u) * cellWords + word;
+    uint mask = cellRowPrefixes[base + hi * cellWords] & ~cellRowPrefixes[base + lo * cellWords];
+    uint first = a / (3u * cellSize), last = (b - 1u) / (3u * cellSize);
+    if (word == first / 32u) mask &= 0xffffffffu << (first & 31u);
+    if (word == last / 32u) mask &= 0xffffffffu >> (31u - (last & 31u));
+    // Interior cells are certified analytically. Only the two horizontal boundary
+    // cells need an actual representative-address read to enforce the exact band.
+    if (word == first / 32u && (mask & (1u << (first & 31u))) != 0u)
+    {
+        uint n = cellRepresentatives[rowView * cellColumns + first] % stride;
+        if (n < a || n >= b) mask &= ~(1u << (first & 31u));
+    }
+    if (last != first && word == last / 32u && (mask & (1u << (last & 31u))) != 0u)
+    {
+        uint n = cellRepresentatives[rowView * cellColumns + last] % stride;
+        if (n < a || n >= b) mask &= ~(1u << (last & 31u));
+    }
+    uint selfCol = (target % stride) / (3u * cellSize);
+    if (view == targetView && cy == target / stride / cellSize && word == selfCol / 32u &&
+        (mask & (1u << (selfCol & 31u))) != 0u &&
+        cellRepresentatives[rowView * cellColumns + selfCol] == target)
+        mask &= ~(1u << (selfCol & 31u));
+    return mask;
+}
+
+uint selectCells(LightField lf, float4 guide, uint target, uint seed, uint round,
+    uint requested, uint viewRadius, uint rowRadius, float residualPixels, out uint selected[kLFNominalCapacity])
+{
+    for (uint i = 0; i < kLFNominalCapacity; ++i) selected[i] = kLFNominalInvalid;
+    precise float h = 3.f * guide.w;
+    if (!requested || !all(isfinite(guide)) || !isfinite(h)) return 0u;
+    uint stride = 3u * lf.params.frameDim.x, row = target / stride, targetView = cameraID(target);
+    uint firstView = uint(max(0, int(targetView) - int(viewRadius)));
+    uint views = min(lf.params.viewCount - 1u, targetView + viewRadius) - firstView + 1u;
+    uint firstRow = uint(max(0, int(row) - int(rowRadius)));
+    uint pastRow = min(lf.params.frameDim.y - 1u, row + rowRadius) + 1u;
+    uint cuts[33];
+    precise float radius = 3.f * residualPixels;
+    for (uint v = 0; v < views; ++v)
+    {
+        precise float shift = h * float(int(firstView + v) - int(targetView));
+        uint a = lfNominalCut(stride, guide.x, shift, radius, false);
+        uint b = lfNominalCut(stride, guide.x, shift, radius, true);
+        cuts[v] = a | (b << 16);
+    }
+    uint total = 0u, take = 0u, ranks[kLFNominalCapacity], next = 0u;
+    // First walk counts set bits. Second walk decodes only the selected ranks.
+    for (uint pass = 0; pass < 2; ++pass)
+    {
+        uint preceding = 0u;
+        for (uint v = 0; v < views && (pass == 0 || next < take); ++v)
+        {
+            uint a = cuts[v] & 65535u, b = cuts[v] >> 16;
+            if (a >= b) continue;
+            uint firstWord = (a / (3u * cellSize)) / 32u;
+            uint lastWord = ((b - 1u) / (3u * cellSize)) / 32u;
+            for (uint cy = firstRow / cellSize; cy <= (pastRow - 1u) / cellSize && (pass == 0 || next < take); ++cy)
+            for (uint word = firstWord; word <= lastWord && (pass == 0 || next < take); ++word)
+            {
+                uint mask = representativeMask(firstView + v, cy, word, a, b, firstRow, pastRow, target, targetView, stride);
+                uint count = countbits(mask);
+                if (pass != 0)
+                while (next < take && ranks[next] < preceding + count)
+                {
+                    uint bits = mask, skip = ranks[next] - preceding;
+                    for (uint k = 0; k < skip; ++k) bits &= bits - 1u;
+                    uint col = word * 32u + uint(firstbitlow(bits));
+                    selected[next++] = cellRepresentatives[((firstView + v) * cellRows + cy) * cellColumns + col];
+                }
+                preceding += count;
+            }
+        }
+        if (pass == 0)
+        {
+            total = preceding; take = min(min(requested, kLFNominalCapacity), total);
+            if (!take) return total;
+            uint rng = lfNominalHash(seed ^ lfNominalHash(target ^ 0x4e4f4d49u) ^ lfNominalHash(round ^ 0x524f554eu));
+            for (uint i = 0; i < take; ++i)
+            {
+                uint end = total - take + i;
+                uint draw = total <= take ? i : lfNominalBelow(rng, end + 1u);
+                for (uint j = 0; j < i; ++j) if (ranks[j] == draw) { draw = end; break; }
+                ranks[i] = draw;
+            }
+            for (uint i = 1; i < take; ++i)
+            { uint value = ranks[i], j = i; while (j > 0u && ranks[j-1u] > value) { ranks[j] = ranks[j-1u]; --j; } ranks[j] = value; }
+        }
+    }
+    for (uint i = 1; i < take; ++i)
+    { uint value = selected[i], j = i; while (j > 0u && selected[j-1u] > value) { selected[j] = selected[j-1u]; --j; } selected[j] = value; }
+    return total;
+}
+#endif

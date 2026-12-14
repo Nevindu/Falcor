@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Included inside LFEPINominal. No exact-band cuts, population masks, or second
+// table traversal. Wide footprints (radii 3 and 4) include the current camera.
+float cellInverseSide, cellInverseWidth;
+
+uint selectProjectedCells(LightField lf, float4 guide, uint target, uint seed, uint round,
+    uint requested, out uint selected[kLFNominalCapacity])
+{
+    for (uint i=0u; i<kLFNominalCapacity; ++i) selected[i]=kLFNominalInvalid;
+    precise float h=3.f*guide.w;
+    if (!requested || !all(isfinite(guide)) || !isfinite(h)) return 0u;
+    uint stride=3u*lf.params.frameDim.x, own=cameraID(target);
+    precise float rowCenter=float(target/stride)+.5f;
+    precise float cellY=rowCenter*cellInverseSide;
+    precise float baseY=cellY-.5f;
+    int cy=int(floor(baseY));
+    static const bool includeCurrentView = LF_PROJECTED_VIEW_RADIUS >= 3;
+    uint candidates[4 * (2 * LF_PROJECTED_VIEW_RADIUS + (includeCurrentView ? 1 : 0))], total=0u;
+    [unroll] for (int dv=-LF_PROJECTED_VIEW_RADIUS; dv<=LF_PROJECTED_VIEW_RADIUS; ++dv)
+    {
+        if (dv==0 && !includeCurrentView) continue;
+        int view=int(own)+dv;
+        if (view<0 || view>=int(lf.params.viewCount)) continue;
+        // Preserve explicit FP32 operations in our guide's stripe coordinates.
+        precise float shift=h*float(dv);
+        precise float projected=guide.x+shift;
+        precise float center=projected+.5f;
+        precise float cellX=center*cellInverseWidth;
+        precise float offsetX=cellX-.5f;
+        float baseX=floor(offsetX);
+        // Reject before float-to-int conversion, including overflow and NaN.
+        if (!(baseX>=-1.f && baseX<float(cellColumns))) continue;
+        int cx=int(baseX);
+        [unroll] for (uint k=0u; k<4u; ++k)
+        {
+            int x=cx+int(k&1u), y=cy+int(k>>1u);
+            if (x<0 || y<0 || x>=int(cellColumns) || y>=int(cellRows)) continue;
+            uint id=cellRepresentatives[(uint(view)*cellRows+uint(y))*cellColumns+uint(x)];
+            if (id==kLFNominalInvalid) continue;
+            // Each ID belongs to one cell/view. Exclude the receiver before
+            // sampling so it never consumes a slot in the current view.
+            if (dv==0 && id==target) continue;
+            candidates[total++]=id;
+        }
+    }
+    uint take=min(total,min(requested,kLFNominalCapacity));
+    uint rng=lfNominalHash(seed ^ lfNominalHash(target ^ 0x50524f4au) ^ lfNominalHash(round ^ 0x524f554eu));
+    // Partial Fisher-Yates: uniform distinct subset of the small gathered pool.
+    // No random work when all candidates fit in the requested slots.
+    for (uint i=0u; i<take; ++i)
+    {
+        uint j=take==total ? i : i+lfNominalBelow(rng,total-i);
+        selected[i]=candidates[j]; candidates[j]=candidates[i];
+    }
+    // Existing consumers expect ascending physical donor IDs, invalid tail.
+    for (uint i=1u; i<take; ++i)
+    { uint value=selected[i],j=i; while(j>0u && selected[j-1u]>value){selected[j]=selected[j-1u];--j;} selected[j]=value; }
+    return total;
+}

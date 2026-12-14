@@ -1,0 +1,123 @@
+############################################################################
+# Copyright (c) 2015-24, NVIDIA CORPORATION. All rights reserved.
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+#  * Redistributions of source code must retain the above copyright
+#    notice, this list of conditions and the following disclaimer.
+#  * Redistributions in binary form must reproduce the above copyright
+#    notice, this list of conditions and the following disclaimer in the
+#    documentation and/or other materials provided with the distribution.
+#  * Neither the name of NVIDIA CORPORATION nor the names of its
+#    contributors may be used to endorse or promote products derived
+#    from this software without specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS "AS IS" AND ANY
+# EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+# PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE COPYRIGHT OWNER OR
+# CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+# EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+# PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+# PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+# OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+# (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+# OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+###########################################################################
+
+# UV-grid Cornell: fully Lambertian surfaces.
+#
+# Converted from CornellBox.pyscene by applying the Dartmouth textured-box
+# checker/UV-grid texture to every non-emissive Cornell box surface,
+# while preserving the two Cornell boxes and the original Falcor scale/camera.
+#
+# The original checker/UV-grid texture is bundled in textures/.
+
+from pathlib import Path
+CHECKER_TEXTURE = str(Path(__file__).resolve().parent / 'textures/checker-map.png')
+
+# Create materials
+
+# Requires the existing verified emission-only StandardMaterial shader override.
+# The environment flag is an assertion of that runtime requirement, not a shader switch.
+import os
+assert os.environ.get('LF_GLOSSY_EMISSION_ONLY_LIGHT') == '1', 'Use the verified emission-only runtime; see README.md.'
+light = StandardMaterial('Light')
+light.baseColor = float4(0, 0, 0, 1)
+light.roughness = 1.0
+light.emissiveColor = float3(17, 12, 4)
+light.emissiveFactor = 5
+
+# Separate material objects are kept so material names stay close to the
+# original CornellBox.pyscene. They all use the same base-color texture.
+def make_textured_surface(name):
+    m = PBRTDiffuseMaterial(name)
+    m.baseColor = float4(1, 1, 1, 1)
+    assert m.loadTexture(MaterialTextureSlot.BaseColor, CHECKER_TEXTURE), CHECKER_TEXTURE
+    return m
+
+floor = make_textured_surface('Floor')
+backWall = make_textured_surface('Back Wall')
+ceiling = make_textured_surface('Ceiling')
+leftWall = make_textured_surface('Left Wall')
+rightWall = make_textured_surface('Right Wall')
+largeBox = make_textured_surface('Large Box')
+smallBox = make_textured_surface('Small Box')
+
+# Create geometry
+
+quadMesh = TriangleMesh.createQuad()
+cubeMesh = TriangleMesh.createCube()
+
+# Create mesh instances
+
+sceneBuilder.addMeshInstance(
+    sceneBuilder.addNode('Floor', Transform(scaling=float3(0.55, 1.0, 0.56))),
+    sceneBuilder.addTriangleMesh(quadMesh, floor)
+)
+
+sceneBuilder.addMeshInstance(
+    sceneBuilder.addNode('Ceiling', Transform(scaling=float3(0.55, 1.0, 0.56), translation=float3(0, 0.55, 0), rotationEulerDeg=float3(180, 0, 0))),
+    sceneBuilder.addTriangleMesh(quadMesh, ceiling)
+)
+
+sceneBuilder.addMeshInstance(
+    sceneBuilder.addNode('Back Wall', Transform(scaling=float3(0.55, 1.0, 0.56), translation=float3(0, 0.275, -0.275), rotationEulerDeg=float3(90, 0, 0))),
+    sceneBuilder.addTriangleMesh(quadMesh, backWall)
+)
+
+sceneBuilder.addMeshInstance(
+    sceneBuilder.addNode('Left Wall', Transform(scaling=float3(0.55, 1.0, 0.56), translation=float3(-0.275, 0.275, 0), rotationEulerDeg=float3(0, 0, -90))),
+    sceneBuilder.addTriangleMesh(quadMesh, leftWall)
+)
+
+sceneBuilder.addMeshInstance(
+    sceneBuilder.addNode('Right Wall', Transform(scaling=float3(0.55, 1.0, 0.56), translation=float3(0.275, 0.275, 0), rotationEulerDeg=float3(0, 0, 90))),
+    sceneBuilder.addTriangleMesh(quadMesh, rightWall)
+)
+
+sceneBuilder.addMeshInstance(
+    sceneBuilder.addNode('Large Box', Transform(scaling=float3(0.165, 0.33, 0.165), translation=float3(-0.093, 0.165, -0.071), rotationEuler=float3(0, -1.27, 0))),
+    sceneBuilder.addTriangleMesh(cubeMesh, largeBox)
+)
+
+sceneBuilder.addMeshInstance(
+    sceneBuilder.addNode('Small Box', Transform(scaling=float3(0.165, 0.165, 0.165), translation=float3(0.09, 0.0825, 0.111), rotationEuler=float3(0, -0.29, 0))),
+    sceneBuilder.addTriangleMesh(cubeMesh, smallBox)
+)
+
+sceneBuilder.addMeshInstance(
+    sceneBuilder.addNode('Light', Transform(scaling=0.13, translation=float3(0, 0.549, 0), rotationEulerDeg=float3(180, 0, 0))),
+    sceneBuilder.addTriangleMesh(quadMesh, light)
+)
+
+# Create camera
+
+camera = Camera()
+camera.position = float3(0, 0.28, 1.2)
+camera.target = float3(0, 0.28, 0)
+camera.up = float3(0, 1, 0)
+camera.focalLength = 35.0
+sceneBuilder.addCamera(camera)
+sceneBuilder.selectedCamera = camera

@@ -175,7 +175,9 @@ struct ReorderingScheduler
         gPathTracer.generatePath(pathID, path);
         gPathTracer.setupPathLogging(path);
 
-#if USE_RESTIRPT && !defined(DELTA_REFLECTION_PASS) && !defined(DELTA_TRANSMISSION_PASS)
+#if USE_LIGHT_FIELD
+        const bool processPrimaryMiss = true;
+#elif USE_RESTIRPT && !defined(DELTA_REFLECTION_PASS) && !defined(DELTA_TRANSMISSION_PASS)
         const bool processPrimaryMiss = gPathTracer.restirpt.kUseAreaReservoirs;
 #else
         const bool processPrimaryMiss = false;
@@ -368,7 +370,9 @@ struct Scheduler
         gPathTracer.generatePath(pathID, path);
         gPathTracer.setupPathLogging(path);
 
-#if USE_RESTIRPT && !defined(DELTA_REFLECTION_PASS) && !defined(DELTA_TRANSMISSION_PASS)
+#if USE_LIGHT_FIELD
+        const bool processPrimaryMiss = true;
+#elif USE_RESTIRPT && !defined(DELTA_REFLECTION_PASS) && !defined(DELTA_TRANSMISSION_PASS)
         const bool processPrimaryMiss = gPathTracer.restirpt.kUseAreaReservoirs;
 #else
         const bool processPrimaryMiss = false;
@@ -569,8 +573,37 @@ void rayGen()
 {
     uint2 pixel = DispatchRaysIndex().xy;
     uint2 frameDim = DispatchRaysDimensions().xy;
-    if (all(pixel >= frameDim))
-        return;
+#if USE_LIGHT_FIELD && USE_RESTIRPT
+#if LF_SINGLETON_GROUPS
+    // Every target is its own anchor. The group/anchor buffers are not allocated.
+#if LF_DESTINATION_DI
+    // Destination DI only visits non-anchors; singleton groups have none.
+    return;
+#else
+    if (any(pixel >= frameDim)) return;
+#endif
+#elif LF_DESTINATION_DI
+    uint target = gPathTracer.lightField.targetID(pixel, DispatchRaysIndex().z);
+    uint group = gPathTracer.restirpt.lfTargetGroups[target];
+    if (gPathTracer.restirpt.lfAnchors[group] == target) return;
+#else
+    if (gPathTracer.restirpt.lfCompactAnchorDispatch)
+    {
+        uint group = pixel.y * frameDim.x + pixel.x;
+        if (group >= gPathTracer.restirpt.lfGroupCount) return;
+        pixel = gPathTracer.lightField.pixel(gPathTracer.restirpt.lfAnchors[group]);
+    }
+    else
+    {
+        if (all(pixel >= frameDim)) return;
+        uint target = gPathTracer.lightField.targetID(pixel, DispatchRaysIndex().z);
+        uint group = gPathTracer.restirpt.lfTargetGroups[target];
+        if (gPathTracer.restirpt.lfAnchors[group] != target) return;
+    }
+#endif
+#else
+    if (all(pixel >= frameDim)) return;
+#endif
 
     gScheduler.run(pixel);
 }

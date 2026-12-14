@@ -30,11 +30,15 @@
 #include "Utils/Debug/PixelDebug.h"
 #include "Utils/Scripting/ScriptBindings.h"
 #include "Scene/Scene.h"
+#include "LightField.h"
+#include "Core/API/GpuTimer.h"
+#include "Utils/Properties.h"
 #include "Scene/Lights/LightCollection.h"
 #include "Scene/Lights/Light.h"
 #include "ReSTIRPT.slang"
 #include "ReSTIRPathTracingParams.slang"
 #include <cmath>
+#include <array>
 #include <memory>
 #include <random>
 #include <tuple>
@@ -146,6 +150,7 @@ namespace Falcor
                 ar("sampleDI", sampleDI);
                 ar("useAreaReservoirs", useAreaReservoirs);
                 ar("useTemporalResampling", useTemporalResampling);
+                ar("temporalUpdateForDynamicScene", temporalUpdateForDynamicScene);
                 ar("maxHistoryLength", maxHistoryLength);
                 ar("temporalAreaReuseType", temporalAreaReuseType);
                 ar("pointReprojectionMode", pointReprojectionMode);
@@ -178,7 +183,37 @@ namespace Falcor
             \param[in] pScene Scene.
             \param[in] options Configuration options.
         */
-        ReSTIRPathTracing(const ref<IScene>& pScene, const DefineList& ownerDefines, const Options& options);
+        ReSTIRPathTracing(const ref<IScene>& pScene, const DefineList& ownerDefines, const Options& options, const LightField* lightField = nullptr);
+        void selectLightFieldAnchors(RenderContext* pRenderContext);
+        uint32_t getLightFieldGroupCount() const { return mLFGroupCount; }
+        const ref<Buffer>& getLightFieldTargetGroups() const { return mpLFTargetGroups; }
+        bool useLFAnchorRGBReuse() const { return mpLightField &&
+            (mpLightField->getOptions().repurposingMode == "AnchorRGBCopy" || useLFAnchorRGBShift()); }
+        bool useLFAnchorRGBShift() const { return mpLightField && mpLightField->getOptions().repurposingMode == "AnchorRGBShift"; }
+        const ref<Buffer>& getLightFieldFinalIndirect() const { return mpLFFinalIndirect; }
+        bool useLFInterlacedRGBReuse() const { return mpLightField && mpLightField->interlaced() &&
+            mpLightField->getOptions().interlacedReuseTarget == "LuminanceRGB"; }
+        const ref<Buffer>& getLightFieldConditionalColor() const { return mpLFConditionalColor; }
+        uint32_t getLightFieldReuseTargetCount() const { return useLFAnchorRGBReuse() ? mLFGroupCount : mpLightField->targetCount(); }
+        const ref<Buffer>& getReservoirs() const { return mpReservoirs; }
+        bool useLFDecoupledShading() const;
+        Properties readLightFieldStatistics() const;
+        Properties writeLightFieldNeighborSelections(const std::string& path) const;
+        Properties readLightFieldNeighborSelections(std::vector<uint32_t>& selected) const; // Sampled IDs only; no full-bank files.
+        void captureLightFieldVariance(bool enabled) { mLFVarianceCapture = enabled; }
+        Properties writeLightFieldVariance(const std::string& path) const;
+        void captureLightFieldFinalFork(bool enabled) { mLFFinalForkCapture = enabled; }
+        bool isLightFieldProximityFork() const { return mLFProximityFork; }
+        Properties writeLightFieldFinalFork(const std::string& path) const;
+        Properties writeLightFieldMotionVectors(const std::string& path) const;
+        bool useLFQuiltMotionVectors() const
+        {
+            return mpLightField && mpLightField->getOptions().representation == "Quilt" &&
+                mpLightField->getOptions().filter == "Point" && mOptions.useTemporalResampling;
+        }
+        Properties profileLightFieldEnvelope(); // Explicit bounded-scratch diagnostic; never called by rendering.
+        void resetLightFieldHistory() { mResetTemporalReservoirs = true; mLFJointCacheValid = false; }
+        void invalidateLightFieldJointCache() { mLFJointCacheValid = false; }
 
         /** Get a list of shader defines for using the ReSTIR sampler.
             \return Returns a list of defines.
@@ -298,6 +333,112 @@ namespace Falcor
         }
 
     private:
+        const LightField* mpLightField = nullptr;
+        ref<Buffer> mpLFGroups, mpLFTargetGroups, mpLFAnchors, mpLFSingletonViews;
+        bool useLFSingletonGroups() const { return mpLightField && (!mpLightField->interlaced() || !mpLightField->getOptions().repurposing); }
+        ref<Buffer> mpLFFresh, mpLFInitialShifts;
+        ref<Buffer> mpLFFinalIndirect, mpLFExpansionDiagnostic;
+        ref<Buffer> mpLFConditionalColor;
+        ref<Buffer> mpLFVariance;
+        ref<ComputePass> mpLFVarianceProbe;
+        bool mLFVarianceCapture = false;
+        ref<Buffer> mpLFFinalFork, mpLFFinalForkSamples, mpLFFinalForkStatus;
+        ref<ComputePass> mpLFFinalForkSelect, mpLFFinalForkShift, mpLFFinalForkGather, mpLFFinalForkProbe;
+        bool mLFFinalForkCapture = false;
+        bool mLFProximityFork = false; // Opt-in equal-count final-A diagnostic; never a production selector.
+        ref<Buffer> mpLFRootIDs, mpLFNextRootIDs; // Exact initial target ancestry, one-tree/no-temporal only.
+        std::vector<ref<GpuTimer>> mLFFinalForkTimers;
+        void forkLightFieldFinalRound(RenderContext* context, uint32_t round);
+        void probeLightFieldVariance(RenderContext* context, uint32_t mode, uint32_t stage, uint32_t base, uint32_t count, uint32_t slots = 0);
+        ref<ComputePass> mpLFFinalSelectNeighbors, mpLFFinalShiftReuse, mpLFFinalGatherReuse;
+        ref<ComputePass> mpLFFinalAnchorShift;
+        ref<Buffer> mpLFStatistics;
+        ref<Buffer> mpLFDiagnostics;
+        ref<ComputePass> mpLFSelectAnchors, mpLFQueueAnchorShifts, mpLFCacheAnchorShifts, mpLFInitializeTargets;
+        ref<ComputePass> mpLFValidateTransport;
+        ref<ComputePass> mpLFSelectNeighbors, mpLFShiftReuse, mpLFGatherReuse;
+        ref<ComputePass> mpLFMatchAngular;
+        ref<Buffer> mpLFAngularLookup, mpLFAngularPeers, mpLFAngularArgs;
+        ref<ComputePass> mpLFGridSelect, mpLFGridShift, mpLFGridGather;
+        ref<ComputePass> mpLFStochasticSelectNeighbors, mpLFStochasticShiftReuse, mpLFStochasticGatherReuse;
+        ref<ComputePass> mpLFBuildJointGuidance, mpLFBuildJointPool;
+        ref<ComputePass> mpLFPreselectWeighted;
+        ref<Buffer> mpLFWeightedNeighbors;
+        ref<Buffer> mpLFNeighborDiagnostic;
+        ref<Buffer> mpLFNeighborPoolDiagnostic;
+        uint32_t mLFNeighborDiagnosticStride = 0, mLFNeighborDiagnosticCount = 0;
+        ref<Buffer> mpLFDiskOffsets;
+        ref<Buffer> mpLFEPIOffsets, mpLFEPIStripes;
+        ref<Buffer> mpLFEPINominalViews;
+        ref<Buffer> mpLFEPINominalRankTiles;
+        ref<Buffer> mpLFEPINominalRowMasks;
+    ref<Buffer> mpLFEPICellRepresentatives;
+    ref<Buffer> mpLFEPICellRowPrefixes;
+    uint32_t mLFEPICellSize = 0, mLFEPICellColumns = 0, mLFEPICellRows = 0, mLFEPICellWords = 0;
+        ref<Buffer> mpLFSameViewRectPatterns, mpLFSameViewRectRanges, mpLFSameViewRectOffsets;
+        ref<Buffer> mpLFGridIDs, mpLFGridPatterns;
+        uint2 mLFGridDim = uint2(0);
+        std::array<uint32_t, 12> mLFSameViewRectKey = {};
+        bool mLFSameViewRectValid = false;
+        uint32_t mLFSameViewRectBuilds = 0;
+        double mLFSameViewRectBuildMs = 0.0;
+        void prepareLFSameViewRect();
+        ref<Buffer> mpLFEPIOccupiedRows, mpLFEPIOccupiedMasks;
+        ref<Buffer> mpLFEPIPrimaryGuide;
+        LightField::EPIInverseParameters mLFEPIInverse;
+        uint32_t mLFDiskOffsetCount = 0;
+        ref<Buffer> mpLFJointGuidance, mpLFJointPool, mpLFJointBuildCounters;
+        ref<Buffer> mpLFCompatibilityHits, mpLFGeometryGate;
+        ref<Buffer> mpLFCGNSGuides; // Independent nominal geometry/material; does not replace the existing shading-normal gate.
+        ref<Buffer> mpLFSelectedNeighbors;
+        bool useLFCompactGeometryGate() const;
+        ref<Buffer> mpLFPointPrimaryHits, mpLFPreviousPointPrimaryHits, mpLFPrimaryHitDistances;
+        ref<Buffer> mpLFTemporalDonors, mpLFTemporalForward, mpLFTemporalReverse;
+        bool useLFCompactTemporal() const;
+        bool useLFTemporalPrimaryCache() const;
+        bool supportsLFPointTemporalOptimization() const;
+        ref<Texture> mpLFQuiltMotionVectors;
+        bool useLFTemporalPointFastPath(uint32_t bit) const;
+        bool useLFPointPrimaryHitCache() const
+        {
+            return mpLightField && mpLightField->getOptions().cachePointPrimaryHits &&
+                mpLightField->getOptions().filter == "Point" && (!mpLightField->getOptions().repurposing || useLFAnchorRGBReuse()) &&
+                (!mOptions.useTemporalResampling || useLFTemporalPointFastPath(8));
+        }
+        LFCameraSnapshot mLFJointCamera = {};
+        bool mLFJointCacheValid = false;
+        uint32_t mLFJointVariants = 0;
+        uint32_t mLFJointCacheBuilds = 0;
+        uint32_t mLFJointCacheBuildsThisFrame = 0;
+        ref<ComputePass> mpLFCollectHistory, mpLFShiftHistory, mpLFGatherHistory;
+        // Opt-in diagnostic split; never enabled by ordinary renderer options.
+        ref<ComputePass> mpLFLocalizeHistory, mpLFLookupHistory, mpLFShiftHistoryReverse;
+        bool mLFTemporalProfileSplit = false;
+        ref<Buffer> mpLFTemporalViews;
+        ref<ComputePass> mpLFBuildTemporalViews;
+        std::array<uint32_t, 10> mLFTemporalViewKey = {};
+        bool mLFTemporalViewValid = false;
+        bool mLFTemporalViewFastScore = false;
+        uint32_t mLFTemporalViewBuilds = 0;
+        bool useLFTemporalViewCache() const;
+        void prepareLFTemporalViews(RenderContext* context);
+        ref<Buffer> mpLFGroupOffsets, mpLFGroupIndices, mpLFCandidates, mpLFReuseShifts, mpLFForwardResults;
+        uint2 mLFIndexCells = {};
+        uint2 mLFGroupDimensions = uint2(0);
+        uint32_t mLFGroupCount = 0;
+        uint32_t mLFReuseSlots = 0, mLFReuseBatch = 0, mLFTemporalBatch = 0, mLFQueueCapacity = 0;
+        uint32_t mLFPrefixSlots = 0, mLFPrefixBatch = 0;
+        uint32_t mLFReuseDispatches = 0, mLFTemporalDispatches = 0;
+        void prepareLightFieldGroups();
+        void prepareLightFieldResources();
+        void compileLightFieldPasses(const DefineList& defines, const ProgramDesc& baseDesc);
+        ShaderVar bindLightFieldPass(RenderContext* context, const ref<ComputePass>& pass);
+        void updateLightField(RenderContext* context, const ref<Texture>& pColorBuffer);
+        void reuseLightField(RenderContext* context, const ref<Texture>& pColorBuffer);
+        void prepareLightFieldJointCache(RenderContext* context);
+        void temporalLightField(RenderContext* context);
+        ShaderVar bindLightFieldTemporal(RenderContext* context, const ref<ComputePass>& pass, uint32_t base, uint32_t count);
+        ShaderVar bindLightFieldReuse(RenderContext* context, const ref<ComputePass>& pass, uint32_t round, uint32_t base, uint32_t count);
         void createComputePass(ref<ComputePass>& pPass, std::string shaderFile, DefineList defines, ProgramDesc desc, std::string entryFunction = "main");
 
         void prepareResources(RenderContext* pRenderContext, const uint2& frameDim, const uint2& screenTiles);
@@ -350,6 +491,7 @@ namespace Falcor
             \param[in] sampleCount Number of samples in the offset texture.
         */
         ref<Texture> createNeighborOffsetTexture(uint32_t sampleCount);
+        void preparePairedNeighborResources();
         ref<Buffer> createPairedNeighborDeltasTexture(ref<Device> pDevice, uint32_t neighborCount, int stdevLevel);
 
         // -------- Predicate helpers --------
@@ -468,6 +610,8 @@ namespace Falcor
         ref<Texture> mpNeighborOffsets;               ///< 1D texture containing neighbor offsets within a unit circle.
         ref<Buffer> mpPairedNeighborDeltas;
         ref<Buffer> mpPairedNeighborTextureSizes;
+        uint32_t mPairedNeighborCount = 0;
+        int mPairedNeighborStdevLevel = -1;
 
 
         // related to sample duplication map

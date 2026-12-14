@@ -70,12 +70,21 @@ static const uint2 kScreenTileDim = { 16, 16 }; ///< Screen-tile dimension in pi
 static const uint2 kScreenTileBits = { 4, 4 };  ///< Bits needed to describe pixel position within a screen-tile.
 
 // Define path configuration limits.
-static const uint kMaxSamplesPerPixel = 16; ///< Maximum supported sample count. We can use tiling to support large sample counts if needed.
+static const uint kMaxSamplesPerPixel = 16; ///< Adaptive sample-count limit; fixed counts have separate limits below.
+static const uint kMaxFixedReSTIRSamplesPerPixel = 32; ///< Serial initial RIS trees merged into one reservoir before reuse.
+static const uint kMaxFixedPathTracingSamplesPerPixel = 128; ///< Fixed conventional PT samples per pixel.
+static const uint kMaxLightFieldSamplesPerPixel = 32; ///< LF traces serial trees per target without per-sample framebuffer storage.
+static const uint kMaxLightFieldPathTracingSamplesPerPixel = 128; ///< Conventional LF PT only; ReSTIR initial trees retain the 32-tree limit.
 static const uint kMaxFrameDimension = 4096; ///< Maximum supported frame dimension in pixels along x or y. We can increase the bit
                                              ///< allocation if needed.
 static const uint kMaxBounces = 254; ///< Maximum supported number of bounces per bounce category (value 255 is reserved for internal use).
                                      ///< The resulting path length may be longer than this.
 static const uint kMaxLightSamplesPerVertex = 8; ///< Maximum number of shadow rays per path vertex for next-event estimation.
+
+#ifdef HOST_CODE
+static_assert(kMaxFixedReSTIRSamplesPerPixel <= 256 && kMaxFixedPathTracingSamplesPerPixel <= 256,
+    "Fixed sample indices must fit in the eight-bit PathState sample index");
+#endif
 
 // Import static specialization constants.
 #ifndef HOST_CODE

@@ -48,9 +48,21 @@ __exported import PathState;
 __exported import Params;
 #if USE_RESTIRPT
 import ReSTIRPathTracing.ReSTIRPT;
+#ifndef LF_DESTINATION_DI
+#define LF_DESTINATION_DI 0
+#endif
 #endif
 import Rendering.RTXDI.RTXDI;
 import LightTileRISHelper;
+#if USE_LIGHT_FIELD
+import ReSTIRPathTracing.LightField;
+import ReSTIRPathTracing.LFMath;
+import ReSTIRPathTracing.LFCompatibility;
+#if LF_QUILT_MOTION_VECTORS
+import ReSTIRPathTracing.LFQuiltMotion;
+#endif
+import Scene.RaytracingInline;
+#endif
 
 /** Interface for querying visibility in the scene.
     This is used in `handleHit`.
@@ -73,6 +85,10 @@ interface IVisibilityQuery
 struct PathTracer
 {
     PathTracerParams params; ///< Runtime parameters.
+#if USE_LIGHT_FIELD
+    LightField lightField;
+    RWStructuredBuffer<float4> lfTargetColor;
+#endif
 
     // Samplers
     EnvMapSampler envMapSampler;          ///< Environment map sampler. Only valid when kUseEnvLight == true.
@@ -237,6 +253,34 @@ struct PathTracer
 
         // Create primary ray.
         Ray cameraRay;
+#if USE_LIGHT_FIELD
+        // Compact repurposed tracing launches by group rather than by target.
+        // Recover the selected physical anchor so ray/filter/transport RNGs
+        // remain keyed by the same target as in the full-panel launch.
+#if USE_RESTIRPT
+        if (restirpt.lfCompactAnchorDispatch && !LF_DESTINATION_DI)
+        {
+            uint group = DispatchRaysIndex().y * DispatchRaysDimensions().x + DispatchRaysIndex().x;
+            path.lfSample.targetID = restirpt.lfAnchors[group];
+        }
+        else
+#endif
+            path.lfSample.targetID = lightField.targetID(pixel, DispatchRaysIndex().z);
+        // Channels are independent transport domains. Filter randomness is a
+        // separate stream and never advances the replayable transport RNG.
+        path.sg = SampleGenerator(uint2(path.lfSample.targetID, 0x5452414eu), params.seed * maxSpp + path.getSampleIdx());
+        SampleGenerator filterRng = SampleGenerator(uint2(path.lfSample.targetID, 0x46494c54u), params.seed * maxSpp + path.getSampleIdx());
+#if LF_PRIMARY_GAUSSIAN_LHS4
+        // Shared random permutation within each group of four; separate from
+        // both the per-path jitter stream and the replayable transport RNG.
+        SampleGenerator strataRng = SampleGenerator(uint2(path.lfSample.targetID, 0x53545241u),
+            params.seed * maxSpp + (path.getSampleIdx() & ~3u));
+        path.lfSample.filterZ = lightField.samplePrimaryFilterLHS4(filterRng, strataRng, path.getSampleIdx(), kSamplesPerPixel);
+#else
+        path.lfSample.filterZ = lightField.sampleFilter(filterRng);
+#endif
+        cameraRay = lightField.ray(path.lfSample.targetID, path.lfSample.filterZ);
+#else
 #if USE_RESTIRPT
         if (restirpt.kUseAreaReservoirs)
         {
@@ -254,11 +298,73 @@ struct PathTracer
             cameraRay = gScene.camera.computeRayPinhole(pixel, params.frameDim);
             if (kUseViewDir) cameraRay.dir = -viewDir[pixel];
         }
+#endif
         path.origin = cameraRay.origin;
         path.dir = cameraRay.dir;
 
         // Load the primary hit info from the V-buffer.
+#if USE_LIGHT_FIELD
+        SceneRayQuery<kUseAlphaTest> query;
+        float hitT;
+        const HitInfo hit = query.traceRay(cameraRay, hitT);
+#if USE_RESTIRPT
+#if LF_QUILT_MOTION_VECTORS
+        // One nominal primary hit per Point target; independent of the RIS
+        // winner. Reuse Falcor's previous transforms/vertices, with each
+        // quilt view's own previous eye and projection. Misses overwrite too.
+        if (path.getSampleIdx() == 0)
+        {
+            float3 previous = cameraRay.dir;
+            if (hit.isValid())
+            {
+                previous = hit.getType() == HitType::Triangle || hit.getType() == HitType::DisplacedTriangle || hit.getType() == HitType::Curve ?
+                    gScene.getPrevPosW(hit) : float3(asfloat(0x7fc00000u));
+            }
+            else if (kUseEnvLight)
+                previous = gScene.envMap.toWorld(gScene.envMap.toLocal(cameraRay.dir), true);
+            restirpt.lfQuiltMotionVectors[lightField.pixel(path.lfSample.targetID)] =
+                lfQuiltMotionVector(lightField, path.lfSample.targetID, previous, hit.isValid());
+        }
+#endif
+#if LF_CACHE_POINT_PRIMARY_HITS
+        // Point trees have identical primary rays. Write once, including miss
+        // records; do not couple cache contents to the initial RIS winner.
+        if (path.getSampleIdx() == 0)
+        {
+            uint hitIndex = restirpt.lfPrimaryHitIndex(path.lfSample.targetID);
+            restirpt.lfPointPrimaryHits[hitIndex] = hit.data;
+#if LF_TEMPORAL_PRIMARY_CACHE
+            restirpt.lfPrimaryHitDistances[hitIndex] = hit.isValid() ? hitT : -1.f;
+#endif
+        }
+#endif
+        if (!LF_DESTINATION_DI && restirpt.lfCapturePrimaryGeometry && path.getSampleIdx() == 0)
+        {
+#if LF_COMPACT_GEOMETRY_GATE
+            restirpt.lfGeometryGate[restirpt.lfStorageIndex(path.lfSample.targetID)] = 0.f;
+#else
+            LFCompatibilityHit empty = {};
+            restirpt.lfPrimaryGeometry[restirpt.lfStorageIndex(path.lfSample.targetID)] = empty;
+#endif
+        }
+        // Capture the first initial primary measurement, before any RIS/path
+        // winner is known. Every singleton target writes, including misses.
+        // The buffer stays immutable throughout temporal and spatial reuse.
+        if (restirpt.lfCaptureEPIPrimaryGuide && path.getSampleIdx() == 0)
+        {
+            // The sampled view includes continuous filter jitter in both modes.
+            precise float3 q = lightField.primaryGuideCoordinate(path.lfSample.targetID, path.lfSample.filterZ);
+            float depth = hitT * dot(cameraRay.dir, normalize(lightField.camera.w));
+            float inverseDepth = hit.isValid() && depth > 1e-6f ? 1.f / depth : 0.f;
+            float shear = .5f * float(lightField.params.frameDim.x) * length(lightField.camera.w) /
+                length(lightField.camera.u) * lightField.params.viewSpacing *
+                (1.f / lightField.params.convergenceDistance - inverseDepth);
+            restirpt.lfEPIPrimaryGuide[path.lfSample.targetID] = float4(q, shear);
+        }
+#endif
+#else
         const HitInfo hit = unpackHitInfo(vbuffer[pixel]);
+#endif
 
         // If invalid, the path is still active and treated as a miss.
         if (hit.isValid())
@@ -845,6 +951,19 @@ struct PathTracer
         // Load shading data. This is a long latency operation.
         ShadingData sd = loadShadingData(path.hit, path.origin, path.dir);
 
+#if USE_LIGHT_FIELD && USE_RESTIRPT
+        if (!LF_DESTINATION_DI && restirpt.lfCapturePrimaryGeometry && isPrimaryHit && path.getSampleIdx() == 0)
+        {
+#if LF_COMPACT_GEOMETRY_GATE
+            restirpt.lfGeometryGate[restirpt.lfStorageIndex(path.lfSample.targetID)] =
+                lfMakeGeometryGate(sd.posW, sd.frame.N, lightField.camera.origin);
+#else
+            LFCompatibilityHit geometry = {sd.posW, sd.frame.N};
+            restirpt.lfPrimaryGeometry[restirpt.lfStorageIndex(path.lfSample.targetID)] = geometry;
+#endif
+        }
+#endif
+
         const bool isHairMaterial = kUseHairMaterial && (sd.mtl.getMaterialType() == MaterialType::Hair);
         // TODO: Decouple geometry from the material.
         const bool isCurvePolyTubeHit = isTriangleHit && isHairMaterial;
@@ -950,6 +1069,11 @@ struct PathTracer
 #endif
         }
 
+#if LF_DESTINATION_DI
+        // Match the full path's primary NEE + first-BSDF light-hit estimator.
+        // Keep original bounce limits/RNG; changing max bounces would change MIS.
+        if (!isPrimaryHit) { path.terminate(); return; }
+#endif
         // Terminate after scatter ray on last vertex has been processed.
         if (hasFinishedSurfaceBounces(path))
         {
@@ -1303,13 +1427,33 @@ struct PathTracer
 
 #if USE_RESTIRPT
         float3 color = path.restirPTData.pathL0;
+#if USE_LIGHT_FIELD
+#if !LF_DESTINATION_DI
+        restirpt.populateReservoir(path, sampleCount, pixel, restirpt.lfStorageIndex(path.lfSample.targetID), params.seed);
+#endif
+#else
         restirpt.populateReservoir(path, sampleCount, pixel, params.getReservoirOffset(pixel), params.seed);
+#endif
 
         if (any(isnan(color) || isinf(color))) color = 0.f;
 #else
         float3 color = path.L;
 #endif
 
+#if USE_LIGHT_FIELD
+        uint id = path.lfSample.targetID;
+#if LF_ANCHOR_RGB_COPY
+        id = restirpt.lfStorageIndex(id);
+#endif
+        float3 accumulated = path.getSampleIdx() == kSamplesPerPixel - 1 ? float3(0) : lfTargetColor[id].xyz;
+        lfTargetColor[id] = float4(accumulated + color / float(kSamplesPerPixel), 1.f);
+#else
+#if SERIAL_SAMPLE_ACCUMULATION
+        // One invocation owns all samples of this pixel, in descending sample order.
+        // Start fresh every frame and normalise only after the last sample.
+        float3 sum = path.getSampleIdx() == kSamplesPerPixel - 1 ? color : outputColor[pixel].rgb + color;
+        outputColor[pixel] = float4(path.getSampleIdx() == 0 ? sum / float(kSamplesPerPixel) : sum, 1.f);
+#else
         if (kSamplesPerPixel == 1)
         {
             outputColor[pixel] = float4(color, 1.f);
@@ -1318,6 +1462,8 @@ struct PathTracer
         {
             sampleColor[outIdx].set(color);
         }
+#endif
+#endif
 
         if (kOutputGuideData)
         {

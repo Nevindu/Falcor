@@ -1,0 +1,138 @@
+{
+  "schema": "falcor9-epi-sigma-ablation-plan-v1",
+  "status": "designed_not_run",
+  "executionAuthorized": false,
+  "createdDate": "2026-10-11",
+  "purpose": "Measure the effects and interaction of horizontal EPI-residual and vertical residual Gaussian widths with candidate geometry held fixed.",
+  "baseline": {
+    "epiSigmaX": 1.0,
+    "epiSigmaY": 1.0,
+    "epiScoreMode": "Gaussian"
+  },
+  "factorialSweep": {
+    "epiSigmaX": [0.25, 0.5, 1.0, 2.0, 4.0],
+    "epiSigmaY": [0.25, 0.5, 1.0, 2.0, 4.0],
+    "combinationRule": "Cartesian product; include all 25 pairs exactly once",
+    "units": "Native logical-panel pixels",
+    "extraControls": [
+      {"label": "uniform", "epiSigmaX": 1.0, "epiSigmaY": 1.0, "epiScoreMode": "Uniform"}
+    ],
+    "configurationCount": 26,
+    "automaticRangeExtension": false
+  },
+  "fixedWorkload": {
+    "scene": "test_scenes/cornell_box.pyscene",
+    "dimensions": [1440, 2560],
+    "graphicsAPI": "d3d12",
+    "initialRISTreesPerPhysicalTarget": 1,
+    "physicalTargetCount": 11059200,
+    "cameraMotion": false,
+    "temporalReuse": false,
+    "accumulation": false,
+    "denoising": false,
+    "measurement": "Raw linear HDR RGB; each component is one physical subpixel",
+    "lightFieldOptions": {
+      "representation": "DirectInterlaced",
+      "filter": "Gaussian",
+      "boundary": "LegacyClamp",
+      "repurposing": false,
+      "neighbors": "JointSpatioAngular",
+      "jointPoolBuilder": "EPI",
+      "jointNeighborSelection": "Weighted",
+      "reuseSchedule": "Direct",
+      "rounds": 3,
+      "epiNeighbors": 6,
+      "spatialNeighbors": 0,
+      "angularNeighbors": 0,
+      "angularRadius": 4,
+      "epiSourceViewBudget": 8,
+      "epiRowRadius": 1,
+      "epiDistanceCutoff": 0.0,
+      "epiLookup": "Arithmetic",
+      "epiGuidance": "PrimaryHit",
+      "epiSharedCandidates": true,
+      "epiGuided": true,
+      "angularRefill": false,
+      "ssatCompatibility": "None",
+      "validateTransport": false,
+      "measureReuseSuccess": false,
+      "profileReuseStages": false
+    },
+    "rendererVariant": "Production singleton heap; experimental occupied-period skipping disabled",
+    "maximumGeneratedAddressesPerTarget": 48,
+    "transportAndCameraTemplate": "D:/Falcor9-Benchmarks/epi_9bins_5rows/20261011-coverage/EPI-baseline-run1/settings.json",
+    "calibration": "D:/Falcor9-Benchmarks/epi_9bins_5rows/20261011-coverage/calibration.json"
+  },
+  "quality": {
+    "seeds": [100000, 204729, 309458, 414187, 518916, 623645, 728374, 833103],
+    "seedPairing": "Use every listed seed once for every configuration; no accumulation across seeds",
+    "referenceSPP": 4096,
+    "reference": "D:/Falcor9-Benchmarks/epi_9bins_5rows/20261011-coverage/reference-4096spp.exr",
+    "referenceSHA256": "0d1d10099067553a1e5ffb7bccf1f1214a84bb1b213f60bc136a33b85a61ef13",
+    "metricSchema": "D:/Falcor9-Benchmarks/epi_9bins_5rows/20261011-coverage/metric-schema.json",
+    "relativeErrorEpsilon": 0.008456253378533818,
+    "metrics": ["RMSE", "relRMSE", "MAPE"],
+    "aggregation": ["per-seed values", "mean", "sample standard deviation", "standard error", "paired differences versus 1/1"],
+    "qualityCaptureCount": 208,
+    "masking": "None; use all native physical RGB subpixels including boundaries"
+  },
+  "timing": {
+    "freshProcessesPerConfiguration": 3,
+    "warmupFramesPerProcess": 24,
+    "measuredFramesPerProcess": 16,
+    "measurement": "perf_counter around renderFrame plus Device.wait",
+    "headlineAggregation": "Median of three process medians",
+    "retain": ["all 48 frame samples per configuration", "all three process medians", "process-median range and coefficient of variation"],
+    "runOrder": "Seeded shuffle of the 25 non-baseline configurations, preceded by baseline; repeat with cyclic rotations of 9 and 18 positions",
+    "orderSeed": 20261011,
+    "concurrentGPUProcesses": false,
+    "exclude": ["startup", "shader compilation", "capture", "readback", "scoring", "profiling", "neighbor diagnostics", "reuse-success instrumentation"],
+    "timingProcessCount": 78,
+    "measuredFrameCount": 1248
+  },
+  "gpuStageProfiling": {
+    "separateFromHeadlineTiming": true,
+    "runInEachTimingProcessAfterUnprofiledFrames": true,
+    "warmupFrames": 6,
+    "measuredFrames": 3,
+    "aggregate": "Median of three per-process stage means",
+    "stages": ["initial trace", "neighbor preselection", "selected-ID resolution", "reuse shifts", "gather", "total PathTracer"],
+    "neighborDiagnosticSamples": 0,
+    "measureReuseSuccess": false,
+    "captureTimingPhases": [],
+    "implementationRequirement": "Disable neighborDiagnosticSamples explicitly in the separate profiling options, as well as in wall timing. Existing render_selection_quality.py does not yet do this for profiling."
+  },
+  "timeError": {
+    "timeUnit": "milliseconds",
+    "primaryEfficiencyMetric": "t * mean_i(relRMSE_i^2)",
+    "reportForEachErrorMetric": ["t * mean_i(E_i^2)", "t * (mean_i(E_i))^2"],
+    "MAPEInProducts": "Ratio, not percentage",
+    "interpretation": "Lower is better; fixed-workload efficiency proxies, not measured equal-time renders. The MAPE product is heuristic."
+  },
+  "selectionDiagnostics": {
+    "qualityCapturesOnly": true,
+    "requestedTargetSamples": 8192,
+    "pairedPrimaryGuidesMustBeBitwiseEqual": true,
+    "metrics": ["valid selected count", "same-view fraction", "absolute angular separation", "absolute vertical displacement", "absolute horizontal EPI residual", "selected-ID overlap with 1/1 by round", "distinct selected IDs across three rounds"],
+    "retainSeparateRoundSelections": true
+  },
+  "futureExecutionGates": [
+    "Receive authorization to run; this JSON does not launch a renderer or schedule work.",
+    "Freeze and hash renderer sources, binaries, scripts, calibration, camera and transport settings; verify source/deployed shader parity.",
+    "Copy an isolated runtime using the production heap and no period-skipping experiment; configure a clean profiling worker.",
+    "Verify reference hash and metric schema. Render the saved seeded 1-spp PT audit and require bitwise agreement before reusing the 4096-spp reference; stop on mismatch rather than silently regenerating it.",
+    "Run the 1/1 Gaussian control first and require all eight HDR captures and sampled round IDs to match the saved production-heap control.",
+    "For every configuration, verify effective settings, 1 RIS tree, 3 rounds, 6 reuse slots, no temporal reuse or repurposing, finite images, independent round lists and no diagnostic work in timed intervals.",
+    "Stop on nonfinite output, configuration mismatch, failed subprocess or changed frozen renderer provenance. Do not automatically add experiments or replace failed measurements."
+  ],
+  "auditImage": "D:/Falcor9-Benchmarks/epi_9bins_5rows/20261011-coverage/reference-check/pt-0001spp.Accumulate.output.0.exr",
+  "baselineCaptureDirectory": "D:/Falcor9-Benchmarks/epi_heap_periods/20261011-implementation/experiment-v1/heap-1",
+  "analysis": {
+    "oneFactorSlices": ["vary X with Y=1", "vary Y with X=1"],
+    "isotropicSlice": "X=Y",
+    "interaction": "For each seed and error metric, compare E(X,Y)-E(X,1)-E(1,Y)+E(1,1)",
+    "plots": ["5x5 heatmaps of mean errors, frame time and time-error products", "one-factor and diagonal curves", "frame-time/error Pareto plots"],
+    "uncertainty": "Eight paired seeds; report uncertainty on paired differences. The 25-point search is exploratory, so do not claim a statistically established global optimum. Reference uncertainty is shared and not subtracted.",
+    "outputFiles": ["results.json", "per-seed metrics", "timing samples", "effective settings", "source and binary hashes", "raw HDR captures", "selection diagnostics", "report and plots"]
+  }
+}

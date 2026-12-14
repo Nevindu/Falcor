@@ -1,0 +1,24 @@
+{
+  "convergenceDistanceMeters": 1.2,
+  "depthOffsetMeters": 0.3,
+  "emitterDiameterMeters": 0.0015,
+  "emitterXYMeters": [
+    3.889199984289998e-05,
+    0.000754084625052367
+  ],
+  "emissionLinearRGB": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "focalLengthMillimeters": 35.0,
+  "frameHeightMillimeters": 24.0,
+  "quiltDimensions": [
+    4092,
+    4092
+  ],
+  "quiltGrid": [
+    11,
+    6
+  ]
+}

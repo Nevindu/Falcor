@@ -36,6 +36,9 @@ import RenderPasses.Shared.Denoising.NRDHelpers;
 
 import RenderPasses.PathTracer.PathTracer;
 import LoadShadingDataDynamic;
+#if USE_LIGHT_FIELD
+import LFGeometry;
+#endif
 
 __exported import RenderPasses.PathTracer.PathTracerUtils;
 __exported import RenderPasses.PathTracer.PathState;
@@ -257,6 +260,29 @@ void initReplayThresholds(inout SampleGenerator sg, inout PathState path)
         path.restirPTData.roughnessThreshold = PathRISState::gaussrand(gPathTracer.restirpt.settings.specularRoughnessThreshold, gPathTracer.restirpt.settings.specularRoughnessSigma, sg);
 }
 
+/** Advance to the primary BSDF draw exactly as fresh PathTracer::handleHit().
+    RTXDI looks up an existing light sample without consuming the path light RNG.
+    Light-tile RIS still consumes its seed before that lookup. Pure-delta hits
+    do not use RTXDI and retain the ordinary padded light-sampling draws.
+    Both shift replay and denoiser replay must use this same initialization.
+*/
+[ForceInline]
+void skipPrimaryReplayRandomNumbers(const ShadingData sd, const IMaterialInstance mi, inout PathState path)
+{
+    sampleNext1D(path.sg); // BSDF RIS
+    sampleNext1D(path.sg); // NEE RIS
+    const bool applyRTXDI = kUseRTXDI && ((mi.getLobeTypes(sd) & uint(LobeType::NonDelta)) != 0);
+    if (applyRTXDI)
+    {
+        if (kUseLightTileRIS) sampleNext1D(path.sg); // neeSeed before the RTXDI branch
+    }
+    else
+    {
+        gPathTracer.skipLightSampleRandomNumbers(path.sg);
+    }
+    if (kUseRussianRoulette) sampleNext1D(path.sg);
+}
+
 void generatePathForRandomReplay( const HitInfo hit, const ShadingData sd, out PathState path, uint initRandomSeed, ReSTIRPathFlags pathFlags )
 {
     path = {};
@@ -448,6 +474,18 @@ bool generateScatterRayGivenDirection(ShadingData sd, const IMaterialInstance mi
 
 bool generateScatterRayRandomReplay(const ShadingData sd, const IMaterialInstance mi, inout PathState path)
 {
+#if USE_LIGHT_FIELD
+    // The first replay vertex skips light generation, but its MIS state must
+    // still match fresh tracing. This is also needed with Uniform/Power light
+    // samplers, whose secondary replay path historically skipped these flags.
+    uint lobes = mi.getLobeTypes(sd);
+    bool sampleLights = kUseNEE && (lobes & (uint)LobeType::NonDelta) != 0;
+    bool curve = sd.curveRadius > 0.f;
+    bool upper = curve || (lobes & (uint)LobeType::NonDeltaReflection) != 0;
+    bool lower = curve || (lobes & (uint)LobeType::NonDeltaTransmission) != 0;
+    if (!kUseLightsInDielectricVolumes && path.isInsideDielectricVolume()) upper = false;
+    path.setLightSampled(sampleLights && upper, sampleLights && lower);
+#endif
     bool needToQueryAllLobes = (path.getVertexIndex() - 1) == path.restirPTData.pathRcInfo.pathFlags.pathLength() &&
                                !path.restirPTData.pathRcInfo.pathFlags.lastVertexNEE();
     BSDFSample result = {};
@@ -572,6 +610,9 @@ void handleSurfaceHitReplayPath<VisibilityQuery : IVisibilityQueryDynamic>(inout
     // kUseReSTIRPT stuff
     float distanceToPrevVertex = length(sd.posW - path.origin);
     float geometryFactor = abs(dot(sd.faceN, sd.V)) / (distanceToPrevVertex * distanceToPrevVertex);
+#if USE_LIGHT_FIELD
+    geometryFactor = lfGeometryFactor(path.origin, sd.posW, sd.faceN);
+#endif
     LastVertexState lastVertexState;
     float inverseGeometryFactor = distanceToPrevVertex * distanceToPrevVertex / abs(dot(path.normal, sd.V));
     float rayFootprint = 1.f / (geometryFactor * path.pdf);

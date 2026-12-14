@@ -26,6 +26,8 @@
  # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  **************************************************************************/
 #include "PathTracer.h"
+#include "Scene/Scene.h"
+#include <fstream>
 #include "RenderGraph/RenderPassHelpers.h"
 #include "RenderGraph/RenderPassStandardFlags.h"
 #include "Rendering/Lights/EmissiveUniformSampler.h"
@@ -243,7 +245,85 @@ void PathTracer::registerBindings(pybind11::module& m)
 {
     pybind11::class_<PathTracer, RenderPass, ref<PathTracer>> pass(m, "PathTracer");
     pass.def("reset", &PathTracer::reset);
+    pass.def("setNominalEPIBand", &PathTracer::setNominalEPIBand,
+        pybind11::arg("viewRadius"), pybind11::arg("rowRadius"), pybind11::arg("residualRadius"));
     pass.def_property_readonly("pixelStats", &PathTracer::getPixelStats);
+    pass.def("readLightFieldStatistics", [](const PathTracer* pt) { return (pt->mpReSTIRPathTracing ? pt->mpReSTIRPathTracing->readLightFieldStatistics() : Properties()).toPython(); });
+    pass.def("readLightFieldNeighborSelections", [](const PathTracer* pt) {
+        FALCOR_CHECK(pt->mpReSTIRPathTracing, "Render an LF frame before reading sampled neighbours");
+        std::vector<uint32_t> selected;
+        auto result = pt->mpReSTIRPathTracing->readLightFieldNeighborSelections(selected).toPython();
+        result["selectedIDs"] = pybind11::cast(selected);
+        return result;
+    });
+    pass.def("captureLightFieldFinalFork", [](PathTracer* pt, bool enabled) {
+        FALCOR_CHECK(pt->mpReSTIRPathTracing, "Render an LF frame before enabling final-A fork");
+        pt->mpReSTIRPathTracing->captureLightFieldFinalFork(enabled);
+    });
+    pass.def("writeLightFieldFinalFork", [](const PathTracer* pt, const std::string& path) {
+        FALCOR_CHECK(pt->mpReSTIRPathTracing && pt->mpLFTargetColor && pt->mLightField.getOptions().separatePrimaryEmission &&
+            pt->mReSTIRPathTracingOptions.sampleDI, "Final-A fork expects separate primary emission and reused DI");
+        std::vector<float4> rgb(pt->mpLFTargetColor->getElementCount());
+        pt->mpLFTargetColor->getBlob(rgb.data(), 0, rgb.size() * sizeof(float4));
+        std::vector<float> physical;
+        if (pt->mpReSTIRPathTracing->isLightFieldProximityFork())
+        {
+            const auto hash = [](uint32_t x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; return x ^ (x >> 16); };
+            const uint32_t pixels = uint32_t(rgb.size()) / 3;
+            for (uint32_t start=0, block=0; start<pixels; start+=450, ++block)
+            {
+                uint32_t pixel = start + hash(block ^ 0xd53a9b21u) % std::min(450u, pixels-start);
+                for (uint32_t c=0;c<3;++c) physical.push_back(rgb[pixel*3+c][c]);
+            }
+        }
+        else
+        {
+            physical.resize(rgb.size());
+            for (size_t i = 0; i < rgb.size(); ++i) physical[i] = rgb[i][i % 3];
+        }
+        std::ofstream data(path + ".emission.f32", std::ios::binary);
+        data.write(reinterpret_cast<const char*>(physical.data()), std::streamsize(physical.size() * sizeof(float)));
+        FALCOR_CHECK(data.good(), "Cannot write final-A emission");
+        return pt->mpReSTIRPathTracing->writeLightFieldFinalFork(path).toPython();
+    });
+    pass.def("captureLightFieldVariance", [](PathTracer* pt, bool enabled) {
+        FALCOR_CHECK(pt->mpReSTIRPathTracing, "Render an LF frame before enabling variance capture");
+        pt->mpReSTIRPathTracing->captureLightFieldVariance(enabled);
+    });
+    pass.def("writeLightFieldVariance", [](const PathTracer* pt, const std::string& path) {
+        FALCOR_CHECK(pt->mpReSTIRPathTracing && pt->mpLFTargetColor, "Render an LF frame before capturing variance");
+        FALCOR_CHECK(pt->mLightField.getOptions().separatePrimaryEmission && pt->mReSTIRPathTracingOptions.sampleDI,
+            "This diagnostic expects primary emission separated and DI reused");
+        std::vector<float4> rgb(pt->mpLFTargetColor->getElementCount());
+        pt->mpLFTargetColor->getBlob(rgb.data(), 0, rgb.size() * sizeof(float4));
+        std::vector<float> physical(rgb.size());
+        for (size_t i = 0; i < rgb.size(); ++i) physical[i] = rgb[i][i % 3];
+        std::ofstream data(path + ".emission.f32", std::ios::binary);
+        data.write(reinterpret_cast<const char*>(physical.data()), std::streamsize(physical.size() * sizeof(float)));
+        FALCOR_CHECK(data.good(), "Cannot write LF primary emission diagnostic");
+        return pt->mpReSTIRPathTracing->writeLightFieldVariance(path).toPython();
+    });
+    pass.def("writeLightFieldMotionVectors", [](const PathTracer* pt, const std::string& path) {
+        FALCOR_CHECK(pt->mpReSTIRPathTracing, "Render a Point quilt frame before capturing motion vectors");
+        return pt->mpReSTIRPathTracing->writeLightFieldMotionVectors(path).toPython();
+    });
+    pass.def("writeLightFieldNeighborSelections", [](const PathTracer* pt, const std::string& path) {
+        FALCOR_CHECK(pt->mpReSTIRPathTracing, "Render an LF frame before capturing neighbor selections");
+        if (pt->mpLFTargetColor && (!pt->mReSTIRPathTracingOptions.sampleDI || pt->mLightField.getOptions().separatePrimaryEmission))
+        {
+            std::vector<float4> colors(pt->mpLFTargetColor->getElementCount());
+            pt->mpLFTargetColor->getBlob(colors.data(), 0, colors.size() * sizeof(float4));
+            const char* suffix = pt->mReSTIRPathTracingOptions.sampleDI ? ".primary-emission.f32" : ".separate-di.f32";
+            std::ofstream data(path + suffix, std::ios::binary);
+            data.write(reinterpret_cast<const char*>(colors.data()), std::streamsize(colors.size() * sizeof(float4)));
+            FALCOR_CHECK(data.good(), "Cannot write LF retained primary-light diagnostic");
+        }
+        return pt->mpReSTIRPathTracing->writeLightFieldNeighborSelections(path).toPython();
+    });
+    pass.def("profileLightFieldEnvelope", [](PathTracer* pt) {
+        FALCOR_CHECK(pt->mpReSTIRPathTracing, "Render an LF Envelope frame before profiling it");
+        return pt->mpReSTIRPathTracing->profileLightFieldEnvelope().toPython();
+    });
 
     pass.def_property(
         "useFixedSeed",
@@ -291,14 +371,35 @@ void PathTracer::setProperties(const Properties& props)
         lightBVHSampler->setOptions(mLightBVHOptions);
     if (mpRTXDI)
         mpRTXDI->setOptions(mRTXDIOptions);
+    if (props.has("lightFieldOptions") || props.has(kUseReSTIRPT))
+    {
+        mpReSTIRPathTracing.reset();
+        resetPrograms();
+    }
+    else if (mpReSTIRPathTracing && props.has(kReSTIRPathTracingOptions))
+        mpReSTIRPathTracing->setOptions(mReSTIRPathTracingOptions);
     if (mStaticParams.tracePassMode != prevTracePassMode)
         resetPrograms();
     mRecompile = true;
     mOptionsChanged = true;
 }
 
+void PathTracer::setNominalEPIBand(float viewRadius, uint32_t rowRadius, float residualRadius)
+{
+    FALCOR_CHECK(mStaticParams.useReSTIRPT && mpReSTIRPathTracing &&
+        !mReSTIRPathTracingOptions.useTemporalResampling,
+        "Render an initialized spatial-only ReSTIR frame before a nominal band-only update");
+    mLightField.setNominalEPIBand(viewRadius, rowRadius, residualRadius);
+    // No resource recreation or shader recompilation. Invalidate band-dependent
+    // cached candidates, and notify downstream accumulation of the changed estimator.
+    mpReSTIRPathTracing->resetLightFieldHistory();
+    mOptionsChanged = true;
+}
+
 void PathTracer::parseProperties(const Properties& props)
 {
+    const bool previousDecoupled = mpReSTIRPathTracing ? mpReSTIRPathTracing->getOptions().useDecoupledShading :
+        mReSTIRPathTracingOptions.useDecoupledShading;
     for (const auto& [key, value] : props)
     {
         // Rendering parameters
@@ -344,7 +445,14 @@ void PathTracer::parseProperties(const Properties& props)
         else if (key == kUseReSTIRPT)
             mStaticParams.useReSTIRPT = value;
         else if (key == kReSTIRPathTracingOptions)
+        {
             mReSTIRPathTracingOptions = value;
+            const Properties restirProperties = value;
+            if (restirProperties.has("useDecoupledShading")) mDecoupledShadingExplicit = true;
+            else mReSTIRPathTracingOptions.useDecoupledShading = previousDecoupled;
+        }
+        else if (key == "lightFieldOptions")
+            mLightField.setOptions(value);
 
         // Material parameters
         else if (key == kUseAlphaTest)
@@ -386,6 +494,11 @@ void PathTracer::parseProperties(const Properties& props)
             logWarning("Unknown property '{}' in PathTracer properties.", key);
     }
 
+    // Resolve after parsing both property blocks, independent of dictionary order.
+    // Explicit choices persist through unrelated property updates.
+    if (!mDecoupledShadingExplicit)
+        mReSTIRPathTracingOptions.useDecoupledShading = mLightField.getOptions().representation == "Quilt";
+
     if (props.has(kMaxSurfaceBounces))
     {
         // Initialize bounce counts to 'maxSurfaceBounces' if they weren't explicitly set.
@@ -420,8 +533,59 @@ void PathTracer::parseProperties(const Properties& props)
     }
 }
 
+uint32_t PathTracer::getMaxFixedSamplesPerPixel() const
+{
+    if (mLightField.enabled())
+        return mStaticParams.useReSTIRPT ? kMaxLightFieldSamplesPerPixel : kMaxLightFieldPathTracingSamplesPerPixel;
+    return mStaticParams.useReSTIRPT ? kMaxFixedReSTIRSamplesPerPixel : kMaxFixedPathTracingSamplesPerPixel;
+}
+
+bool PathTracer::useSerialSampleAccumulation() const
+{
+    // The schedulers trace all samples for a pixel serially. Accumulate full-precision
+    // colour directly to avoid a >4 GiB per-sample buffer at high fixed SPP.
+    // Auxiliary outputs retain their existing per-sample storage/resolve path.
+    return !mLightField.enabled() && !mStaticParams.useReSTIRPT && mFixedSampleCount &&
+        mStaticParams.samplesPerPixel > kMaxSamplesPerPixel && mStaticParams.colorFormat == ColorFormat::RGBA32F &&
+        !mOutputGuideData && !mOutputNRDData && !mOutputNRDAdditionalData;
+}
+
 void PathTracer::validateOptions()
 {
+    if (mLightField.enabled())
+    {
+        FALCOR_CHECK(mLightField.getOptions().interlacedSpatialMode != "QuiltNearest" || !mStaticParams.useReSTIRPT,
+            "LF QuiltNearest supports native PT only; ReSTIR inverse mappings use native panel coordinates");
+        FALCOR_CHECK(mStaticParams.tracePassMode == TracePassMode::MinimalPayload, "LF requires tracePassMode=MinimalPayload");
+        if (mLightField.getOptions().repurposingMode == "AnchorRGBCopy" || mLightField.getOptions().repurposingMode == "AnchorRGBShift")
+            FALCOR_CHECK(mStaticParams.useReSTIRPT && !mReSTIRPathTracingOptions.useTemporalResampling,
+                "LF anchor RGB reuse requires ReSTIR with temporal reuse disabled");
+        if (mLightField.getOptions().repurposingMode == "AnchorRGBShift")
+            FALCOR_CHECK(!mReSTIRPathTracingOptions.sampleDI, "LF AnchorRGBShift requires separate direct lighting (sampleDI=false)");
+        FALCOR_CHECK(!mStaticParams.useRTXDI, "LF does not support RTXDI");
+        FALCOR_CHECK(mStaticParams.sampleGenerator == SAMPLE_GENERATOR_TINY_UNIFORM, "LF requires TinyUniform transport sampling");
+        FALCOR_CHECK(mStaticParams.primaryLodMode == TexLODMode::Mip0, "LF requires primaryLodMode=Mip0; central-camera ray differentials are unsupported");
+        if (mStaticParams.useReSTIRPT)
+        {
+            FALCOR_CHECK(mReSTIRPathTracingOptions.sampleDI || !mLightField.getOptions().repurposing ||
+                (mLightField.getOptions().repurposingMode == "AnchorRGBCopy" || mLightField.getOptions().repurposingMode == "AnchorRGBShift"),
+                "LF separate direct lighting requires repurposing=false so every target traces its own direct estimate");
+            FALCOR_CHECK(!mReSTIRPathTracingOptions.useAreaReservoirs, "LF uses lightFieldOptions.filter, not thin-lens useAreaReservoirs");
+            FALCOR_CHECK(!mReSTIRPathTracingOptions.useDecoupledShading || mLightField.getOptions().representation == "Quilt",
+                "LF decoupled shading requires a quilt; interlaced shading is unchanged");
+            const bool pointQuilt = mLightField.getOptions().representation == "Quilt" && mLightField.getOptions().filter == "Point";
+            FALCOR_CHECK(!mReSTIRPathTracingOptions.temporalUpdateForDynamicScene || pointQuilt,
+                "LF dynamic temporal reuse requires a Point quilt");
+            FALCOR_CHECK(!mReSTIRPathTracingOptions.temporalUpdateForDynamicScene || !mStaticParams.useLightTileRIS,
+                "Quilt dynamic temporal reuse does not support light-tile RIS replay");
+            FALCOR_CHECK(!mReSTIRPathTracingOptions.enableSpecularMotionVectors && !mReSTIRPathTracingOptions.enableDisocclusionMotionVectors,
+                "LF does not support central-camera specular/disocclusion motion vectors");
+            FALCOR_CHECK(!mReSTIRPathTracingOptions.useReservoirCompression, "LF requires full-precision reservoir hits for invertible transport");
+            FALCOR_CHECK(mReSTIRPathTracingOptions.shiftMapping == ReSTIRPT::ShiftMapping::Hybrid || mReSTIRPathTracingOptions.shiftMapping == ReSTIRPT::ShiftMapping::Reconnection,
+                "LF supports Reconnection and Hybrid shift mapping");
+            FALCOR_CHECK(mReSTIRPathTracingOptions.retraceScheduleType == ReSTIRPT::RetraceScheduleType::Compact, "LF requires Compact retrace scheduling");
+        }
+    }
     if (mParams.specularRoughnessThreshold < 0.f || mParams.specularRoughnessThreshold > 1.f)
     {
         logWarning("'specularRoughnessThreshold' has invalid value. Clamping to range [0,1].");
@@ -429,10 +593,11 @@ void PathTracer::validateOptions()
     }
 
     // Static parameters.
-    if (mStaticParams.samplesPerPixel < 1 || mStaticParams.samplesPerPixel > kMaxSamplesPerPixel)
+    const uint32_t maxSamplesPerPixel = getMaxFixedSamplesPerPixel();
+    if (mStaticParams.samplesPerPixel < 1 || mStaticParams.samplesPerPixel > maxSamplesPerPixel)
     {
-        logWarning("'samplesPerPixel' must be in the range [1, {}]. Clamping to this range.", kMaxSamplesPerPixel);
-        mStaticParams.samplesPerPixel = std::clamp(mStaticParams.samplesPerPixel, 1u, kMaxSamplesPerPixel);
+        logWarning("'samplesPerPixel' must be in the range [1, {}]. Clamping to this range.", maxSamplesPerPixel);
+        mStaticParams.samplesPerPixel = std::clamp(mStaticParams.samplesPerPixel, 1u, maxSamplesPerPixel);
     }
 
     auto clampBounces = [](uint32_t& bounces, const std::string& name)
@@ -500,6 +665,7 @@ Properties PathTracer::getProperties() const
     props[kRTXDIOptions] = mRTXDIOptions;
     props[kUseReSTIRPT] = mStaticParams.useReSTIRPT;
     props[kReSTIRPathTracingOptions] = mReSTIRPathTracingOptions;
+    props["lightFieldOptions"] = mLightField.getOptions();
 
     // Material parameters
     props[kUseAlphaTest] = mStaticParams.useAlphaTest;
@@ -532,7 +698,9 @@ RenderPassReflection PathTracer::reflect(const CompileData& compileData)
     RenderPassReflection reflector;
     const uint2 sz = RenderPassHelpers::calculateIOSize(mOutputSizeSelection, mFixedOutputSize, compileData.defaultTexDims);
 
-    addRenderPassInputs(reflector, kInputChannels);
+    auto inputs = kInputChannels;
+    if (mLightField.enabled()) inputs[0].optional = true;
+    addRenderPassInputs(reflector, inputs);
     addRenderPassOutputs(reflector, kOutputChannels, ResourceBindFlags::UnorderedAccess, sz);
     return reflector;
 }
@@ -565,6 +733,7 @@ void PathTracer::setScene(RenderContext* pRenderContext, const ref<Scene>& pScen
     mUpdateFlags = IScene::UpdateFlags::None;
 
     mpScene = pScene;
+    mLFWasSceneAnimated = false;
     mParams.frameCount = 0;
     mParams.frameDim = {};
     mParams.screenTiles = {};
@@ -606,7 +775,12 @@ void PathTracer::execute(RenderContext* pRenderContext, const RenderData& render
     preparePathTracer(renderData);
 
     // Generate paths at primary hits.
-    generatePaths(pRenderContext, renderData);
+    if (!mLightField.enabled()) generatePaths(pRenderContext, renderData);
+    else if (mpReSTIRPathTracing && mStaticParams.useReSTIRPT)
+    {
+        mpReSTIRPathTracing->setPathTracerParams({mParams.frameDim, mParams.screenTiles, mParams.frameCount, mParams.seed, mParams.lodBias, mParams.specularRoughnessThreshold});
+        mpReSTIRPathTracing->selectLightFieldAnchors(pRenderContext);
+    }
 
     // Update RTXDI.
     if (mpRTXDI)
@@ -618,6 +792,7 @@ void PathTracer::execute(RenderContext* pRenderContext, const RenderData& render
     // Trace pass.
     FALCOR_ASSERT(mpTracePass);
     tracePass(pRenderContext, renderData, *mpTracePass);
+    if (mpTraceLFDIPass) tracePass(pRenderContext, renderData, *mpTraceLFDIPass);
 
     // Launch separate passes to trace delta reflection and transmission paths.
     // These guide passes populate both the NRD delta-path guide buffers (when requested) and the ReSTIR PT specular
@@ -657,7 +832,25 @@ void PathTracer::execute(RenderContext* pRenderContext, const RenderData& render
     }
 
     // Resolve pass.
-    resolvePass(pRenderContext, renderData);
+    if (mLightField.enabled())
+    {
+        auto var = mpResolveLightField->getRootVar();
+        mLightField.bindShaderData(var["gLF"]);
+        var["gTargetColor"] = mpLFTargetColor;
+        if (mStaticParams.useReSTIRPT)
+        {
+            if (mpReSTIRPathTracing->useLFAnchorRGBShift())
+                var["gFinalIndirect"] = mpReSTIRPathTracing->getLightFieldFinalIndirect();
+            else if (mpReSTIRPathTracing->useLFInterlacedRGBReuse() && mpReSTIRPathTracing->useLFDecoupledShading())
+                var["gConditionalColor"] = mpReSTIRPathTracing->getLightFieldConditionalColor();
+            else if (!mpReSTIRPathTracing->useLFDecoupledShading()) var["gReservoirs"] = mpReSTIRPathTracing->getReservoirs();
+        }
+        if (mLightField.getOptions().repurposingMode == "AnchorRGBCopy")
+            var["gTargetGroups"] = mpReSTIRPathTracing->getLightFieldTargetGroups();
+        var["gOutput"] = renderData.getTexture(kOutputColor);
+        mpResolveLightField->execute(pRenderContext, uint3(mParams.frameDim, 1));
+    }
+    else resolvePass(pRenderContext, renderData);
 
     endFrame(pRenderContext, renderData);
 }
@@ -687,7 +880,7 @@ bool PathTracer::renderRenderingUI(Gui::Widgets& widget)
 
     if (mFixedSampleCount)
     {
-        dirty |= widget.var("Samples/pixel", mStaticParams.samplesPerPixel, 1u, kMaxSamplesPerPixel);
+        dirty |= widget.var("Samples/pixel", mStaticParams.samplesPerPixel, 1u, getMaxFixedSamplesPerPixel());
     }
     else
         widget.text("Samples/pixel: Variable");
@@ -809,7 +1002,109 @@ bool PathTracer::renderRenderingUI(Gui::Widgets& widget)
         dirty |= widget.checkbox("Enabled", mStaticParams.useReSTIRPT);
         widget.tooltip("Use ReSTIR PT for indirect illumination.");
         if (mpReSTIRPathTracing)
+        {
+            const bool previousDecoupled = mpReSTIRPathTracing->getOptions().useDecoupledShading;
             dirty |= mpReSTIRPathTracing->renderUI(group);
+            if (previousDecoupled != mpReSTIRPathTracing->getOptions().useDecoupledShading)
+            {
+                mDecoupledShadingExplicit = true;
+                mReSTIRPathTracingOptions.useDecoupledShading = mpReSTIRPathTracing->getOptions().useDecoupledShading;
+            }
+        }
+    }
+
+    if (mLightField.interlaced())
+    {
+        if (auto group = widget.group("LF joint EPI selection"))
+        {
+            auto options = mLightField.getOptions();
+            const bool supported = options.neighbors == "JointSpatioAngular" && options.ssatSampler == "Race" &&
+                options.epiGuided && !options.angularRefill;
+            if (supported)
+            {
+                bool enabled = options.jointPoolBuilder == "EPI";
+                bool changed = group.checkbox("Joint EPI weighted", enabled);
+                if (changed)
+                {
+                    options.jointPoolBuilder = enabled ? "EPI" : "Analytic";
+                    if (!enabled) options.epiCompatibilityAlpha = 0.f;
+                    options.jointNeighborSelection = "Weighted";
+                }
+                if (enabled)
+                {
+                    changed |= group.var("Joint neighbor budget", options.epiNeighbors, 0u, 8u);
+                    changed |= group.var("Reuse rounds", options.rounds, 1u, 8u);
+                    changed |= group.var("Source view budget", options.epiSourceViewBudget, 1u, 64u);
+                    changed |= group.var("Allowed view radius", options.angularRadius, 1u, 32u);
+                    changed |= group.var("Row radius", options.epiRowRadius, 0u, 8u);
+                    changed |= group.var("EPI sigma X", options.epiSigmaX, 0.01f, 100.f);
+                    changed |= group.var("EPI sigma Y", options.epiSigmaY, 0.01f, 100.f);
+                    bool uniform = options.epiScoreMode == "Uniform";
+                    changed |= group.checkbox("Uniform score diagnostic", uniform);
+                    options.epiScoreMode = uniform ? "Uniform" : "Gaussian";
+                    if (uniform && !options.repurposing)
+                    {
+                        changed |= group.var("Compatibility blend", options.epiCompatibilityAlpha, 0.f, 1.f);
+                        group.tooltip("Position and normal guidance with a uniform floor. Zero is uniform; one is pure compatibility.");
+                        if (options.epiCompatibilityAlpha > 0.f)
+                        {
+                            changed |= group.var("Compatibility solid angle", options.epiCompatibilitySolidAngle, 0.0001f, 1.f);
+                            changed |= group.var("Compatibility normal power", options.epiCompatibilityNormalPower, 0.f, 64.f);
+                        }
+                    }
+                    else options.epiCompatibilityAlpha = 0.f;
+                    changed |= group.var("Distance cutoff (0 disables)", options.epiDistanceCutoff, 0.f, 100.f);
+                }
+                if (changed)
+                {
+                    Properties props;
+                    props["lightFieldOptions"] = options;
+                    setProperties(props);
+                    dirty = true;
+                }
+            }
+            else group.text("EPI requires JointSpatioAngular, EPI guidance, no refill, and SSAT sampler Race.");
+        }
+    }
+
+    if (mLightField.enabled() && !mLightField.interlaced() && mLightField.getOptions().neighbors == "QuiltEPIDisk")
+    {
+        if (auto group = widget.group("Quilt EPI reuse"))
+        {
+            auto options = mLightField.getOptions();
+            bool changed = group.checkbox("Combined spatial + angular", options.quiltCombinedSA);
+            if (changed && options.quiltCombinedSA) options.quiltPureEPI = false;
+            group.tooltip("One reuse round: same-view disk donors and pure EPI donors from other views share one reservoir update.");
+            if (options.quiltCombinedSA)
+            {
+                changed |= group.var("Disk radius (view pixels)", options.spatialRadius, 0.01f, 256.f);
+                changed |= group.var("Spatial donors", options.spatialNeighbors, 0u, 8u);
+                changed |= group.var("Angular donors", options.angularNeighbors, 0u, 8u);
+                changed |= group.var("Other views (0 = all)", options.quiltAngularViewCount, 0u, mLightField.getParams().viewCount - 1u);
+                group.tooltip("Maximum other views in the centered in-bounds EPI interval. Unavailable proposals remain empty.");
+            }
+            else
+            {
+                group.text("6 fixed proposals per target.");
+                changed |= group.checkbox("Pure EPI angular sampling", options.quiltPureEPI);
+                group.tooltip("Up to six distinct other views from all in-bounds EPI projections. No spatial disk jitter or visibility filtering.");
+                if (options.quiltPureEPI)
+                    group.text("Uses all in-bounds other views. Fewer than six available views leave empty slots.");
+                else
+                {
+                    changed |= group.var("Disk radius (view pixels)", options.spatialRadius, 0.01f, 256.f);
+                    changed |= group.var("View count (0 = all)", options.quiltViewCount, 0u, mLightField.getParams().viewCount);
+                    group.tooltip("Centered view window including this view, shifted at the first/last view to retain the requested count.");
+                }
+            }
+            if (changed)
+            {
+                Properties props;
+                props["lightFieldOptions"] = options;
+                setProperties(props);
+                dirty = true;
+            }
+        }
     }
 
     if (auto group = widget.group("Material controls"))
@@ -934,6 +1229,7 @@ bool PathTracer::onMouseEvent(const MouseEvent& mouseEvent)
 void PathTracer::reset()
 {
     mParams.frameCount = 0;
+    if (mLightField.enabled() && mpReSTIRPathTracing) mpReSTIRPathTracing->resetLightFieldHistory();
 }
 
 PathTracer::TracePass::TracePass(
@@ -955,6 +1251,7 @@ PathTracer::TracePass::TracePass(
     ProgramDesc desc;
     desc.addShaderModules(pScene->getShaderModules());
     desc.addShaderLibrary(shaderLibrary);
+    if (defines.at("USE_LIGHT_FIELD") == "1") desc.setCompilerFlags(SlangCompilerFlags::FloatingPointModePrecise);
     if (pDevice->getType() == Device::Type::D3D12)
         desc.addCompilerArguments({"-Xdxc", "-disable-payload-qualifiers"}); // TODO WAR: Dxc requires that all fields carry payload access qualifiers.
     if (pDevice->getType() == Device::Type::D3D12 && useSER)
@@ -1028,13 +1325,14 @@ void PathTracer::TracePass::prepareProgram(ref<Device> pDevice, const DefineList
     FALCOR_ASSERT(pProgram != nullptr && pBindingTable != nullptr);
     pProgram->setDefines(defines);
     if (!passDefine.empty())
-        pProgram->addDefine(passDefine);
+        pProgram->addDefine(passDefine, passDefine == "LF_DESTINATION_DI" ? "1" : "");
     pVars = RtProgramVars::create(pDevice, pProgram, pBindingTable);
 }
 
 void PathTracer::resetPrograms()
 {
     mpTracePass = nullptr;
+    mpTraceLFDIPass = nullptr;
     mpTraceDeltaReflectionPass = nullptr;
     mpTraceDeltaTransmissionPass = nullptr;
     mpGeneratePaths = nullptr;
@@ -1066,6 +1364,14 @@ void PathTracer::updatePrograms()
         mpTracePass = TracePass::create(mpDevice, "tracePass", "", tracePassFilename, mpScene, defines, globalTypeConformances);
 
     mpTracePass->prepareProgram(mpDevice, defines);
+    if (mLightField.getOptions().repurposingMode == "AnchorRGBShift")
+    {
+        if (!mpTraceLFDIPass)
+            mpTraceLFDIPass = TracePass::create(mpDevice, "LF destination direct lighting", "LF_DESTINATION_DI",
+                tracePassFilename, mpScene, defines, globalTypeConformances);
+        mpTraceLFDIPass->prepareProgram(mpDevice, defines);
+    }
+    else mpTraceLFDIPass = nullptr;
 
     // Create specialized trace passes.
     // Run delta guide trace passes when NRD additional data is requested, or when ReSTIR PT's specular motion vector
@@ -1115,6 +1421,16 @@ void PathTracer::updatePrograms()
     preparePass(mpGeneratePaths);
     preparePass(mpResolvePass);
     preparePass(mpReflectTypes);
+    if (mLightField.enabled())
+    {
+        if (!mpResolveLightField)
+        {
+            ProgramDesc desc = baseDesc;
+            desc.addShaderLibrary("RenderPasses/PathTracer/ResolveLightField.cs.slang").csEntry("main");
+            mpResolveLightField = ComputePass::create(mpDevice, desc, defines, false);
+        }
+        preparePass(mpResolveLightField);
+    }
 
     if (mpReSTIRPathTracing)
     {
@@ -1134,6 +1450,17 @@ void PathTracer::updatePrograms()
 
 void PathTracer::prepareResources(RenderContext* pRenderContext, const RenderData& renderData)
 {
+    if (mLightField.enabled())
+    {
+        const uint32_t colors = mLightField.getOptions().repurposingMode == "AnchorRGBCopy" ?
+            mpReSTIRPathTracing->getLightFieldGroupCount() : mLightField.targetCount();
+        if (!mpLFTargetColor || mpLFTargetColor->getElementCount() != colors)
+        {
+            mpLFTargetColor = mpDevice->createStructuredBuffer(sizeof(float4), colors, ResourceBindFlags::ShaderResource | ResourceBindFlags::UnorderedAccess);
+            mVarsChanged = true;
+        }
+        return;
+    }
     // Compute allocation requirements for paths and output samples.
     // Note that the sample buffers are padded to whole tiles, while the max path count depends on actual frame dimension.
     // If we don't have a fixed sample count, assume the worst case.
@@ -1168,7 +1495,7 @@ void PathTracer::prepareResources(RenderContext* pRenderContext, const RenderDat
 
     // Allocate per-sample buffers.
     // For the special case of fixed 1 spp, the output is written out directly and this buffer is not needed.
-    if (!mFixedSampleCount || mStaticParams.samplesPerPixel > 1)
+    if ((!mFixedSampleCount || mStaticParams.samplesPerPixel > 1) && !useSerialSampleAccumulation())
     {
         if (!mpSampleColor || mpSampleColor->getElementCount() < sampleCount || mVarsChanged)
         {
@@ -1182,6 +1509,12 @@ void PathTracer::prepareResources(RenderContext* pRenderContext, const RenderDat
             );
             mVarsChanged = true;
         }
+    }
+
+    if (useSerialSampleAccumulation() && mpSampleColor)
+    {
+        mpSampleColor = nullptr;
+        mVarsChanged = true;
     }
 
     if (mOutputGuideData && (!mpSampleGuideData || mpSampleGuideData->getElementCount() < sampleCount || mVarsChanged))
@@ -1436,6 +1769,11 @@ void PathTracer::setNRDData(const ShaderVar& var, const RenderData& renderData) 
 
 void PathTracer::bindShaderData(const ShaderVar& var, const RenderData& renderData, bool useLightSampling) const
 {
+    if (mLightField.enabled())
+    {
+        mLightField.bindShaderData(var["lightField"]);
+        var["lfTargetColor"] = mpLFTargetColor;
+    }
     // Bind static resources that don't change per frame.
     if (mVarsChanged)
     {
@@ -1544,6 +1882,14 @@ bool PathTracer::beginFrame(RenderContext* pRenderContext, const RenderData& ren
         return false;
     }
 
+    if (mLightField.enabled())
+    {
+        mLightField.beginFrame(mParams.frameDim, *mpScene->getCamera());
+        FALCOR_CHECK(renderData[kInputSampleCount] == nullptr, "LF does not support a screen-space sampleCount input");
+        for (const auto& channel : kOutputChannels)
+            FALCOR_CHECK(channel.name == kOutputColor || renderData[channel.name] == nullptr, "LF currently supports only raw HDR color output (requested '{}')", channel.name);
+    }
+
     // Update materials.
     prepareMaterials(pRenderContext);
 
@@ -1555,6 +1901,10 @@ bool PathTracer::beginFrame(RenderContext* pRenderContext, const RenderData& ren
     if (mpRTXDI)
         mpRTXDI->beginFrame(pRenderContext, mParams.frameDim);
 
+    // Publish this frame's seed before handing parameters to ReSTIR. Otherwise
+    // normal-view spatial reuse uses the preceding frame's seed, even offline.
+    mParams.seed = mParams.useFixedSeed ? mParams.fixedSeed : mParams.frameCount;
+
     // Prepare ReSTIR PT.
     if (mStaticParams.useReSTIRPT)
     {
@@ -1563,12 +1913,44 @@ bool PathTracer::beginFrame(RenderContext* pRenderContext, const RenderData& ren
             resetPrograms();
             auto defines = mStaticParams.getDefines(*this);
             if (renderData[kOutputDuplicationMap] != nullptr) mReSTIRPathTracingOptions.computeTemporalDuplication = true;
-            mpReSTIRPathTracing = std::make_unique<ReSTIRPathTracing>(mpScene, defines, mReSTIRPathTracingOptions);
+            mpReSTIRPathTracing = std::make_unique<ReSTIRPathTracing>(mpScene, defines, mReSTIRPathTracingOptions, mLightField.enabled() ? &mLightField : nullptr);
         }
     }
 
     if (mpReSTIRPathTracing)
     {
+        if (mLightField.enabled())
+        {
+            const auto cameraFlags = IScene::UpdateFlags::CameraMoved | IScene::UpdateFlags::CameraPropertiesChanged |
+                IScene::UpdateFlags::CameraSwitched | IScene::UpdateFlags::SceneGraphChanged;
+            if (mpReSTIRPathTracing->useLFQuiltMotionVectors())
+            {
+                // Previous TLAS contains previous INSTANCE transforms, sharing
+                // current BLAS. Permit rigid animation, but reset for deforming
+                // geometry, topology/material/light changes and unknown scenes.
+                auto allowed = cameraFlags;
+                const auto scene = dynamic_cast<const Scene*>(mpScene.get());
+                const bool animated = scene && scene->isAnimated();
+                if (mReSTIRPathTracingOptions.temporalUpdateForDynamicScene && animated && !scene->hasProceduralGeometry())
+                    allowed |= IScene::UpdateFlags::GeometryMoved;
+                // Toggling animation initializes previous transforms to current;
+                // that state no longer describes the history reservoirs.
+                if ((mUpdateFlags & ~allowed) != IScene::UpdateFlags::None || mOptionsChanged || lightingChanged ||
+                    animated != mLFWasSceneAnimated)
+                    mpReSTIRPathTracing->resetLightFieldHistory();
+                mLFWasSceneAnimated = animated;
+            }
+            else if ((mUpdateFlags & ~cameraFlags) != IScene::UpdateFlags::None || mOptionsChanged || lightingChanged ||
+                !mLightField.temporalCameraCompatible() ||
+                (mLightField.getOptions().temporalCameraMotion == "General" &&
+                    is_set(mUpdateFlags, IScene::UpdateFlags::SceneGraphChanged)))
+                mpReSTIRPathTracing->resetLightFieldHistory();
+            // A scene-graph change can move geometry without changing the LF
+            // camera. Invalidate geometry guidance even when history permits it.
+            if (is_set(mUpdateFlags, IScene::UpdateFlags::SceneGraphChanged) ||
+                (mpReSTIRPathTracing->useLFQuiltMotionVectors() && is_set(mUpdateFlags, IScene::UpdateFlags::GeometryMoved)))
+                mpReSTIRPathTracing->invalidateLightFieldJointCache();
+        }
         mpReSTIRPathTracing->setPathTracerParams({mParams.frameDim, mParams.screenTiles, mParams.frameCount, mParams.seed, mParams.lodBias, mParams.specularRoughnessThreshold});
         mpReSTIRPathTracing->setSharedStaticParams(mStaticParams.samplesPerPixel, mStaticParams.maxSurfaceBounces, mStaticParams.useNEE);
         mpReSTIRPathTracing->beginFrame(pRenderContext, mParams.frameDim, mParams.screenTiles, mRecompile);
@@ -1608,6 +1990,7 @@ bool PathTracer::beginFrame(RenderContext* pRenderContext, const RenderData& ren
         mRecompile = true;
     }
 
+    const bool previousSerialSampleAccumulation = useSerialSampleAccumulation();
     // Check if fixed sample count should be used. When the sample count input is connected we load the count from there instead.
     mFixedSampleCount = renderData[kInputSampleCount] == nullptr;
 
@@ -1632,6 +2015,8 @@ bool PathTracer::beginFrame(RenderContext* pRenderContext, const RenderData& ren
         renderData[kOutputNRDDeltaTransmissionNormWRoughMaterialID] != nullptr ||
         renderData[kOutputNRDDeltaTransmissionPathLength] != nullptr || renderData[kOutputNRDDeltaTransmissionPosW] != nullptr;
     if (mOutputNRDAdditionalData != prevOutputNRDAdditionalData)
+        mRecompile = true;
+    if (previousSerialSampleAccumulation != useSerialSampleAccumulation())
         mRecompile = true;
 
     // Track ReSTIR PT's specular motion vector option; toggling it changes both the set of trace passes we need
@@ -1658,9 +2043,6 @@ bool PathTracer::beginFrame(RenderContext* pRenderContext, const RenderData& ren
     mpPixelStats->beginFrame(pRenderContext, mParams.frameDim);
     mpPixelDebug->beginFrame(pRenderContext, mParams.frameDim);
 
-    // Update the random seed.
-    mParams.seed = mParams.useFixedSeed ? mParams.fixedSeed : mParams.frameCount;
-
     mUpdateFlags = IScene::UpdateFlags::None;
 
     return true;
@@ -1668,6 +2050,7 @@ bool PathTracer::beginFrame(RenderContext* pRenderContext, const RenderData& ren
 
 void PathTracer::endFrame(RenderContext* pRenderContext, const RenderData& renderData)
 {
+    if (mLightField.enabled()) mLightField.endFrame();
     mpPixelStats->endFrame(pRenderContext);
     mpPixelDebug->endFrame(pRenderContext);
 
@@ -1778,11 +2161,22 @@ void PathTracer::tracePass(RenderContext* pRenderContext, const RenderData& rend
     }
 
     // Full screen dispatch.
-    mpScene->raytrace(pRenderContext, tracePass.pProgram.get(), tracePass.pVars, uint3(mParams.frameDim, 1));
+    uint3 dispatchDim(mParams.frameDim, mLightField.enabled() && mLightField.interlaced() ? 3u : 1u);
+    if (mLightField.enabled() && mLightField.interlaced() && mStaticParams.useReSTIRPT &&
+        mLightField.getOptions().repurposing && mLightField.getOptions().compactAnchorTracing &&
+        tracePass.passDefine != "LF_DESTINATION_DI")
+    {
+        const uint32_t groups = mpReSTIRPathTracing->getLightFieldGroupCount();
+        FALCOR_ASSERT(groups > 0);
+        const uint32_t width = std::min(groups, 4096u);
+        dispatchDim = uint3(width, div_round_up(groups, width), 1u);
+    }
+    mpScene->raytrace(pRenderContext, tracePass.pProgram.get(), tracePass.pVars, dispatchDim);
 }
 
 void PathTracer::resolveReSTIRPTPass(RenderContext* pRenderContext, const RenderData& renderData)
 {
+    if (mLightField.enabled()) return;
     if (!mStaticParams.useReSTIRPT)
         return;
 
@@ -1807,6 +2201,7 @@ void PathTracer::resolveReSTIRPTPass(RenderContext* pRenderContext, const Render
 
 void PathTracer::resolvePass(RenderContext* pRenderContext, const RenderData& renderData)
 {
+    if (useSerialSampleAccumulation()) return;
     if (!mOutputGuideData && !mOutputNRDData && mFixedSampleCount && mStaticParams.samplesPerPixel == 1)
         return;
 
@@ -1859,6 +2254,17 @@ void PathTracer::resolvePass(RenderContext* pRenderContext, const RenderData& re
 DefineList PathTracer::StaticParams::getDefines(const PathTracer& owner) const
 {
     DefineList defines;
+    defines.add("USE_LIGHT_FIELD", owner.mLightField.enabled() ? "1" : "0");
+    defines.add("LF_ANCHOR_RGB_COPY", owner.mLightField.getOptions().repurposingMode == "AnchorRGBCopy" ? "1" : "0");
+    defines.add("LF_ANCHOR_RGB_SHIFT", owner.mLightField.getOptions().repurposingMode == "AnchorRGBShift" ? "1" : "0");
+    defines.add("LF_ANCHOR_RGB_REUSE", owner.mLightField.getOptions().repurposingMode == "AnchorRGBCopy" ||
+        owner.mLightField.getOptions().repurposingMode == "AnchorRGBShift" ? "1" : "0");
+    defines.add("LF_INITIAL_RIS_CHANNEL", owner.mLightField.getOptions().initialRISTarget == "Channel" ? "1" : "0");
+    defines.add("LF_PRIMARY_GAUSSIAN_LHS4", owner.mLightField.getOptions().primarySampling == "GaussianLHS4" ? "1" : "0");
+    defines.add("LF_SEPARATE_DI", owner.mLightField.enabled() && useReSTIRPT && !owner.mReSTIRPathTracingOptions.sampleDI ? "1" : "0");
+    defines.add("LF_SEPARATE_PRIMARY_EMISSION", owner.mLightField.enabled() && useReSTIRPT &&
+        owner.mLightField.getOptions().separatePrimaryEmission ? "1" : "0");
+    defines.add("SERIAL_SAMPLE_ACCUMULATION", owner.useSerialSampleAccumulation() ? "1" : "0");
 
     // Path tracer configuration.
     defines.add("SAMPLES_PER_PIXEL", (owner.mFixedSampleCount ? std::to_string(samplesPerPixel) : "0")); // 0 indicates a variable sample
@@ -1917,6 +2323,10 @@ DefineList PathTracer::StaticParams::getDefines(const PathTracer& owner) const
         defines.add("USE_SDF_GRIDS", scene->hasGeometryType(Scene::GeometryType::SDFGrid) ? "1" : "0");
         defines.add("USE_HAIR_MATERIAL", scene->getMaterialCountByType(MaterialType::Hair) > 0u ? "1" : "0");
     }
+
+    // LF generates its primary hits internally, so it can retain binary32
+    // barycentrics without changing a scene-owned V-buffer layout.
+    if (owner.mLightField.enabled()) defines.add("HIT_INFO_USE_COMPRESSION", "0");
 
     // Set default (off) values for additional features.
     defines.add("USE_VIEW_DIR", "0");

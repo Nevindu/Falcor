@@ -1,3 +1,4 @@
+import Utils.Geometry.GeometryHelpers;
 /***************************************************************************
  # Copyright (c) 2015-26, NVIDIA CORPORATION. All rights reserved.
  #
@@ -35,6 +36,10 @@ import Scene.RaytracingInline;
 import Utils.Debug.PixelDebug;
 __exported import HybridShiftTraceRays;
 import Rendering.Lights.EmissiveLightSampler;
+#if USE_LIGHT_FIELD
+import LFGeometry;
+import LFMath;
+#endif
 #include "Rendering/Lights/EmissiveLightSamplerType.slangh"
 
 static const float kShadowRayTMaxRatio      = 0.999f;
@@ -152,15 +157,16 @@ float3 shiftPathWithPrecomputedInfo(  inout float Jacobian,
     return spData.pathThroughput;
 }
 
-float3 shiftPath(const ReSTIRPT restirpt, const ReSTIRPathTracingParams params, inout float Jacobian,
+float3 shiftPathWithPreparedShading(const ReSTIRPT restirpt, const ReSTIRPathTracingParams params, inout float Jacobian,
                  inout PathReservoir srcReservoir, ReconnectionData rcData, float primaryRayFootprint,
+                 ShadingData preparedSd, bool hasPreparedSd,
                  bool isPrevFrame = false, bool temporalUpdateForDynamicScene = false)
 {
     float3 pathThroughput = (srcReservoir.weight != 0.f) ? rcData.pathThroughput : float3(0.f);
     bool isRcVertexLengthOne = srcReservoir.pathFlags.rcVertexLength() == 1;
 
     // the reconnection vertex exists
-    if (restirpt.kUseAreaReservoirs && !rcData.rcPrevHit.isValid() && srcReservoir.pathFlags.rcVertexLength() < restirpt.kMaximumRcLength) // return emissive value
+    if (restirpt.kUseCameraReservoirs && !rcData.rcPrevHit.isValid() && srcReservoir.pathFlags.rcVertexLength() < restirpt.kMaximumRcLength) // return emissive value
     {
         if (!srcReservoir.pathFlags.isVeryDirectLight()) pathThroughput = 0.f;
         else pathThroughput = gPathTracer.envMapSampler.eval(-rcData.rcPrevWo, 0.f, isPrevFrame);
@@ -171,7 +177,9 @@ float3 shiftPath(const ReSTIRPT restirpt, const ReSTIRPathTracingParams params, 
 
     if (any(pathThroughput > 0.f) && rcData.rcPrevHit.isValid())
     {
-        ShadingData dstRcPrevSd = loadShadingData(rcData.rcPrevHit, float3(0.f), -rcData.rcPrevWo, isPrevFrame);
+        ShadingData dstRcPrevSd;
+        if (hasPreparedSd) dstRcPrevSd = preparedSd;
+        else dstRcPrevSd = loadShadingData(rcData.rcPrevHit, float3(0.f), -rcData.rcPrevWo, isPrevFrame);
 
         if (temporalUpdateForDynamicScene && restirpt.kTemporalUpdateForDynamicScene && !srcReservoir.pathFlags.isVeryDirectLight())
         {
@@ -185,6 +193,15 @@ float3 shiftPath(const ReSTIRPT restirpt, const ReSTIRPathTracingParams params, 
     }
 
     return pathThroughput;
+}
+
+float3 shiftPath(const ReSTIRPT restirpt, const ReSTIRPathTracingParams params, inout float Jacobian,
+                 inout PathReservoir srcReservoir, ReconnectionData rcData, float primaryRayFootprint,
+                 bool isPrevFrame = false, bool temporalUpdateForDynamicScene = false)
+{
+    ShadingData unused = {};
+    return shiftPathWithPreparedShading(restirpt, params, Jacobian, srcReservoir, rcData,
+        primaryRayFootprint, unused, false, isPrevFrame, temporalUpdateForDynamicScene);
 }
 
 [ForceInline]
@@ -261,6 +278,10 @@ float3 shiftPathReconnection(const ReSTIRPT restirpt, const ReSTIRPathTracingPar
     const bool isLightPathNEE = srcReservoir.pathFlags.lastVertexNEE();
     const bool isRcVertexNEE = isRcVertexConnectedtoLight && isLightPathNEE;
 
+#if USE_LIGHT_FIELD
+    const float3 dstUnoffsetPosition = dstPrimarySd.posW;
+#endif
+
     bool isCurveHit = dstPrimarySd.curveRadius > 0.f;
     if (isCurveHit) dstPrimarySd.posW = dstPrimarySd.posW - dstPrimarySd.frame.N * dstPrimarySd.curveRadius;
     else dstPrimarySd.posW = dstPrimarySd.computeRayOrigin(!isTransmission1); // a simple way to set ray offset. 
@@ -270,7 +291,7 @@ float3 shiftPathReconnection(const ReSTIRPT restirpt, const ReSTIRPathTracingPar
     const IMaterialInstance dstMI = gScene.materials.getMaterialInstance( dstPrimarySd, ExplicitLodTextureSampler(rcVertexLength == 1 ? 0.f : params.lodBias),
             getMaterialInstanceHints(dstPrimarySd.curveRadius == 0.f, rcVertexLength == 1));
 
-    if (restirpt.kUseAreaReservoirs && srcReservoir.pathFlags.isVeryDirectLight())
+    if (restirpt.kUseCameraReservoirs && srcReservoir.pathFlags.isVeryDirectLight())
     {
         Jacobian = 1.f;
         return dstMI.getProperties(dstPrimarySd).emission;
@@ -297,6 +318,16 @@ float3 shiftPathReconnection(const ReSTIRPT restirpt, const ReSTIRPathTracingPar
         isPointLight = rcVertexHit.data.x == 1;
     }
     shiftedDisp = rcVertexSd.posW - dstPrimarySd.posW;
+#if USE_LIGHT_FIELD
+    // Match the initial NEE sampler endpoints.
+    if (rcVertexHitExists && isRcVertexEmissive && isLightPathNEE && srcReservoir.pathFlags.lightType() == (uint)LightType::Emissive)
+    {
+        TriangleHit triangle = rcVertexHit.getTriangleHit();
+        uint lightIndex = gScene.lightCollection.getTriangleIndex(triangle.instanceID, triangle.primitiveIndex);
+        EmissiveTriangle light = gScene.lightCollection.getTriangle(lightIndex, isPrevFrame);
+        shiftedDisp = computeRayOrigin(light.getPosition(triangle.getBarycentricWeights()), light.normal) - dstPrimarySd.posW;
+    }
+#endif
     shifted_dist2 = dot(shiftedDisp, shiftedDisp);
 
     // ---- Determine hybrid-shift thresholds ----
@@ -310,8 +341,35 @@ float3 shiftPathReconnection(const ReSTIRPT restirpt, const ReSTIRPathTracingPar
     // (committed at the bottom of this function) and inside the footprint tests below.
     float dstGeometryTerm = shifted_cosine / shifted_dist2;
     float dstJacobian = rcVertexHitExists ? dstGeometryTerm : 1.f;
+#if USE_LIGHT_FIELD
+    if (rcVertexHitExists && !isPointLight)
+        dstJacobian = lfGeometryFactor(dstPrimarySd.posW, rcVertexSd.posW, rcVertexSd.faceN);
+    if (rcVertexHitExists && isRcVertexEmissive && isLightPathNEE && srcReservoir.pathFlags.lightType() == (uint)LightType::Emissive)
+    {
+        // The emissive sampler's stored geometryTerm is evaluated between
+        // unoffset surface positions. Use that same measure at the destination;
+        // ray-origin offsets belong to visibility, not this Jacobian. At grazing
+        // incidence mixing the two changes even an identity shift appreciably.
+        TriangleHit triangle = rcVertexHit.getTriangleHit();
+        uint lightIndex = gScene.lightCollection.getTriangleIndex(triangle.instanceID, triangle.primitiveIndex);
+        EmissiveTriangle light = gScene.lightCollection.getTriangle(lightIndex, isPrevFrame);
+        // The sampler uses the light collection's packed normal, which can
+        // differ from the mesh shading normal. This matters near tangency.
+        dstJacobian = lfGeometryFactor(dstUnoffsetPosition, light.getPosition(triangle.getBarycentricWeights()), light.normal);
+    }
+#endif
 
     float3 dstIntegrand = rcVertexIrradiance;
+#if USE_LIGHT_FIELD
+    if (isPointLight)
+    {
+        // A punctual light has a discrete selection measure, not a sampled
+        // emitter area. Its inverse-square falloff belongs in the integrand.
+        float3 d = rcVertexSd.posW - dstUnoffsetPosition;
+        dstIntegrand *= 1.f / lfDot(d, d);
+        dstJacobian = 1.f;
+    }
+#endif
 
     // assuming bsdf sampling
     // setup lobe mask to query only sampled components
@@ -328,6 +386,16 @@ float3 shiftPathReconnection(const ReSTIRPT restirpt, const ReSTIRPathTracingPar
     if (rcVertexHit.isValid() && isRcVertexEmissive)
         recomputeLightPdfForEmissiveRcVertex(lightPDF1, rcVertexHit, rcVertexSd, dstPrimarySd, dstMI, isCurveHit);
     dstIntegrand *= dstF1; // f_{k-1}
+#if USE_LIGHT_FIELD
+    // Zero/invalid throughput cannot recover through another BSDF or visibility
+    // query. Preserve the failed proposal, but stop its transport work here.
+    if (isIntegrandInvalid(dstIntegrand) || isJacobianInvalid(Jacobian))
+    {
+        srcReservoir.reconnectionJacobian = dstJacobian;
+        Jacobian = 0.f;
+        return 0.f;
+    }
+#endif
 
     float inverseGeometryTerm = shifted_dist2 / abs(dot(dstPrimarySd.frame.N, -dstConnectionV));
     float rayFootprint = 1.f / (dstPDF1BSDF * dstGeometryTerm);
@@ -381,7 +449,26 @@ float3 shiftPathReconnection(const ReSTIRPT restirpt, const ReSTIRPathTracingPar
     // Mixed-PSS Jacobian: G(y_{k-1} -> x_k) / G(x_{k-1} -> x_k) for the shift.
     Jacobian *= dstJacobian / srcReservoir.reconnectionJacobian;
 
+#if USE_LIGHT_FIELD
+    if (isJacobianInvalid(Jacobian) || isIntegrandInvalid(dstIntegrand))
+    {
+        srcReservoir.reconnectionJacobian = dstJacobian;
+        Jacobian = 0.f;
+        return 0.f;
+    }
+#endif
+
     float3 shadowDestination = rcVertexHitExists ? rcVertexSd.posW : rcVertexWi;
+#if USE_LIGHT_FIELD
+    // Match the initial NEE sampler endpoints.
+    if (rcVertexHitExists && isRcVertexEmissive && isLightPathNEE && srcReservoir.pathFlags.lightType() == (uint)LightType::Emissive)
+    {
+        TriangleHit triangle = rcVertexHit.getTriangleHit();
+        uint lightIndex = gScene.lightCollection.getTriangleIndex(triangle.instanceID, triangle.primitiveIndex);
+        EmissiveTriangle light = gScene.lightCollection.getTriangle(lightIndex, isPrevFrame);
+        shadowDestination = computeRayOrigin(light.getPosition(triangle.getBarycentricWeights()), light.normal);
+    }
+#endif
     bool isVisible = evalSegmentVisibility(isPrevFrame, dstPrimarySd.posW, shadowDestination, !rcVertexHitExists, restirpt.settings.additionalShadowRayOffset);
     bool isInvalidJacobianOrIntegrand = isJacobianInvalid(Jacobian) || isIntegrandInvalid(dstIntegrand);
     bool invalidShift = !isVisible || isInvalidJacobianOrIntegrand;

@@ -33,6 +33,9 @@ import Utils.Math.PackedFormats;
 __exported import Scene.HitInfo;
 __exported import Utils.Math.Ray;
 __exported import Utils.Sampling.SampleGenerator;
+#if USE_LIGHT_FIELD
+__exported import ReSTIRPathTracing.LightFieldTypes;
+#endif
 __exported import Rendering.Materials.InteriorList;
 __exported import GuideData;
 __exported import ReSTIRPTData;
@@ -105,6 +108,9 @@ enum class BounceType
  */
 struct PathState
 {
+#if USE_LIGHT_FIELD
+    LFSample lfSample;
+#endif
     uint id = {}; ///< Path ID encodes (pixel, sampleIdx) with 12 bits each for pixel x|y and 8 bits for sample index.
 
     uint flagsAndVertexIndex = {}; ///< Higher kPathFlagsBitCount bits: Flags indicating the current status. This can be multiple PathFlags

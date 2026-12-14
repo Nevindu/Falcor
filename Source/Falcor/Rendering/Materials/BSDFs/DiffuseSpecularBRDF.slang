@@ -170,7 +170,7 @@ struct DiffuseSpecularBRDF : IBSDF
         float alpha = roughness * roughness;
         float3 h = normalize(wi + wo);
         float wiDotH = dot(wi, h);
-        float D = evalNdfGGX(alpha, h.z);
+        float D = evalNdfGGX(alpha, h);
         float G = evalMaskingSmithGGXCorrelated(alpha, wi.z, wo.z);
         float3 F = evalFresnelSchlick(albedo, float3(1.f), wiDotH);
         return F * (D * G * 0.25f / max(1e-6f, wi.z * wo.z));

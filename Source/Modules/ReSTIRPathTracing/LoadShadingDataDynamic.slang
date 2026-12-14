@@ -33,6 +33,9 @@ import Rendering.Materials.TexLODHelpers;
 import Utils.Math.MathHelpers;
 import Utils.Geometry.GeometryHelpers;
 import RenderPasses.PathTracer.StaticParams;
+#if USE_LIGHT_FIELD
+import LFGeometry;
+#endif
 
 
 /** Setup vertex data based on hit point.
@@ -54,6 +57,9 @@ VertexData loadVertexData(const HitInfo hit, const float3 rayOrigin, const float
         const TriangleHit triangleHit = hit.getTriangleHit();
         StaticVertexData vertices[3];
         v = gScene.getVertexData(triangleHit, vertices, isPrevFrame);
+#if USE_LIGHT_FIELD
+        v.posW = lfTrianglePosition(triangleHit, vertices, isPrevFrame);
+#endif
         materialID = gScene.getMaterialID(triangleHit.instanceID);
 
         v.curveRadius = 0;

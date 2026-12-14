@@ -28,6 +28,9 @@
 import Utils.Sampling.SampleGenerator;
 import Scene.HitInfo;
 import Utils.Debug.PixelDebug;
+#if USE_LIGHT_FIELD
+import LightFieldTypes;
+#endif
 
 import Utils.Math.PackedFormats;
 import Utils.Math.FormatConversion;
@@ -308,6 +311,19 @@ HitInfoPacked packReservoirHitInfo(HitInfo input)
 
 struct PathReservoir
 {
+#if USE_LIGHT_FIELD
+#if LF_COMPACT_POINT_RESERVOIRS
+    uint lfTargetID;
+    // Keep the working LFSample API, but do not store Point's constant float3(0).
+    property LFSample lfSample
+    {
+        get { LFSample sample; sample.targetID = lfTargetID; sample.filterZ = 0.f; return sample; }
+        set { lfTargetID = newValue.targetID; }
+    }
+#else
+    LFSample lfSample;
+#endif
+#endif
     float M;
     float weight;
     float3 integrand; // the integrand value f/p in PSS
@@ -450,16 +466,48 @@ struct PathReservoir
         return sampleSelected;
     }
 
-    [mutating]
-    bool merge(float3 integrand, float in_Jacobian, PathReservoir inReservoir, inout SampleGenerator sg, float misWeight)
+#if USE_LIGHT_FIELD
+    // Merge independent initial path trees before any reuse. sampleIndex counts
+    // down in the tracer. Keep the selected tree's camera sample and replay seed
+    // together; different trees may have different normalized filter coordinates.
+    static PathReservoir accumulateLFTree(PathReservoir previous, PathRISState state,
+        uint initRandomSeed, LFSample sample, uint sampleIndex, uint treeCount, inout SampleGenerator sg)
     {
-        float w = PathRISState::toScalar(integrand) * in_Jacobian * inReservoir.weight * misWeight;
+        PathReservoir r = previous;
+        if (sampleIndex == treeCount - 1)
+        {
+            r = createFromRisState(state, initRandomSeed, float4(0));
+            r.lfSample = sample;
+        }
+        else if (r.add(state, initRandomSeed, float4(0), sg)) r.lfSample = sample;
+
+        if (sampleIndex == 0)
+        {
+            // Empty trees count in the average too. The output is ONE canonical
+            // proposal, irrespective of how many trees generated that proposal.
+            float pHat = PathRISState::target(r.integrand, PathRISState::initialTargetChannel(sample.targetID));
+            r.weight = pHat == 0.f ? 0.f : r.weight / (r.M * pHat);
+            r.M = 1.f;
+        }
+        return r;
+    }
+#endif
+
+    [mutating]
+    bool merge(float3 integrand, float in_Jacobian, PathReservoir inReservoir, inout SampleGenerator sg, float misWeight, uint targetChannel = 3)
+    {
+        float target = targetChannel < 3 ? integrand[min(targetChannel, 2u)] : PathRISState::toScalar(integrand);
+        float w = target * in_Jacobian * inReservoir.weight * misWeight;
         w = (isnan(w) || isinf(w)) ? 0.0f : w;
 
         this.M += inReservoir.M;
         this.weight += w;
 
         bool sampleSelected = (sampleNext1D(sg) * this.weight < w);
+
+#if USE_LIGHT_FIELD
+        if (sampleSelected) this.lfSample = inReservoir.lfSample;
+#endif
 
         this.pathFlags.flags = sampleSelected ? inReservoir.pathFlags.flags : this.pathFlags.flags;
         this.rcNextVertexBounceSeed    = sampleSelected ? inReservoir.rcNextVertexBounceSeed : this.rcNextVertexBounceSeed;
@@ -484,6 +532,9 @@ struct PathReservoir
     [mutating]
     void mergeDirectOverwrite(float3 integrand, PathReservoir inReservoir)
     {
+#if USE_LIGHT_FIELD
+        this.lfSample = inReservoir.lfSample;
+#endif
         this.pathFlags.flags              = inReservoir.pathFlags.flags;
         this.rcNextVertexBounceSeed       = inReservoir.rcNextVertexBounceSeed;
         this.initRandomSeed               = inReservoir.initRandomSeed;
@@ -517,9 +568,9 @@ struct PathReservoir
     }
 
     [mutating]
-    void finalizeReservoirWeight()
+    void finalizeReservoirWeight(uint targetChannel = 3)
     {
-        float p_hat = PathRISState::toScalar(integrand);
+        float p_hat = targetChannel < 3 ? integrand[min(targetChannel, 2u)] : PathRISState::toScalar(integrand);
         this.weight = (p_hat == 0.f) ? 0.f : (this.weight / p_hat);
     }
 }
@@ -567,9 +618,9 @@ struct PathRISState
 
     [mutating]
     bool addNEECandidate(float u, PathReconnectionInfo pathRcInfo, bool isRcVertex, uint pathLength,
-                      float3 pathContribution, float3 wi, float3 Le, float3 Lr, float sourcePdf, float lightPdf, uint lightType)
+                      float3 pathContribution, float3 wi, float3 Le, float3 Lr, float sourcePdf, float lightPdf, uint lightType, uint targetChannel = 3)
     {
-        bool selected = addPSSSample(u, pathContribution);
+        bool selected = addPSSSample(u, pathContribution, targetChannel);
         uint rcVertexLength = pathRcInfo.pathFlags.rcVertexLength();
         rcVertexLength = isRcVertex ? pathLength : rcVertexLength;
         this.pathFlags.flags = selected ? pathRcInfo.pathFlags.flags : this.pathFlags.flags;
@@ -591,10 +642,10 @@ struct PathRISState
 
     [mutating]
     bool addBSDFHitCandidate(float u, PathReconnectionInfo pathRcInfo, uint pathLength,
-                       float3 pathContribution, float3 wi, float3 Le, float3 Lr, float sourcePdf, float lightPdf, uint lightType)
+                       float3 pathContribution, float3 wi, float3 Le, float3 Lr, float sourcePdf, float lightPdf, uint lightType, uint targetChannel = 3)
     {
 
-        bool selected = addPSSSample(u, pathContribution);
+        bool selected = addPSSSample(u, pathContribution, targetChannel);
         uint rcVertexLength = pathRcInfo.pathFlags.rcVertexLength();
         bool isRcVertex = pathLength == rcVertexLength;
 
@@ -617,9 +668,9 @@ struct PathRISState
     }
 
     [mutating]
-    bool addPrimaryVisibleEmitterCandidate(float u, float3 pathContribution, float sourcePdf)
+    bool addPrimaryVisibleEmitterCandidate(float u, float3 pathContribution, float sourcePdf, uint targetChannel = 3)
     {
-        bool selected = addPSSSample(u, pathContribution);
+        bool selected = addPSSSample(u, pathContribution, targetChannel);
         this.pathFlags.flags = selected ? 0 : this.pathFlags.flags;
         this.pathFlags.insertIsVeryDirectLight(selected ? true : this.pathFlags.isVeryDirectLight());
         // integrand in our mixed PSS-solid angle measure
@@ -649,14 +700,31 @@ struct PathRISState
     }
 
     [mutating]
-    bool addPSSSample(float u, float3 pathContribution)
+    bool addPSSSample(float u, float3 pathContribution, uint targetChannel = 3)
     {
-        float w = toScalar(pathContribution);
+        float w = target(pathContribution, targetChannel);
 
         w = isnan(w) ? 0.0f : w;
         this.weight += w;
 
         return (u * this.weight < w);
+    }
+
+    // A fresh proposal's normalization and both directions of reuse MIS must
+    // use the same target as its initial RIS construction. Channel mode is
+    // restricted to singleton DirectInterlaced targets by the host.
+    static uint initialTargetChannel(uint targetID)
+    {
+#if USE_LIGHT_FIELD && LF_INITIAL_RIS_CHANNEL
+        return targetID % 3u;
+#else
+        return 3u;
+#endif
+    }
+
+    static float target(float3 color, uint channel)
+    {
+        return channel < 3 ? color[min(channel, 2u)] : toScalar(color);
     }
 
     static float toScalar(float3 color)

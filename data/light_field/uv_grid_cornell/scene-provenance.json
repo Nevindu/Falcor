@@ -1,0 +1,21 @@
+{
+  "sourceScene": "C:\\Users\\nevi\\workspace\\Light field rendering\\Reservoir-Splatting\\data\\restir_pt_scenes\\CornellBoxTextured.pyscene",
+  "sourceSceneSHA256": "da1aed94976b470e1dcdb98ff3df92e36fd7fce19755fa4f2c677126260f673f",
+  "textureSHA256": "b9ad63b29f85aed2ef2a6d630028d50a63f3a9050a3f9f0b291dcb5878adf820",
+  "geometryCameraAndUVs": "Identical to Reservoir Splatting CornellBoxTextured.pyscene",
+  "diffuse": "PBRTDiffuseMaterial: Lambertian",
+  "glossy": {
+    "material": "StandardMaterial",
+    "roughness": 0.2,
+    "metallic": 0,
+    "ior": 1.5
+  },
+  "light": "Emission-only using existing verified shader override; nominal RGB emission [85,60,20]",
+  "validation": [
+    "Python syntax parsed",
+    "geometry and camera suffix byte-for-byte equal as text",
+    "seven surfaces use material factory",
+    "texture SHA256 matches source"
+  ],
+  "rendered": false
+}

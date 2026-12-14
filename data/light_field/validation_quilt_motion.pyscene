@@ -1,0 +1,45 @@
+"""Rigid animation for quilt motion-vector and dynamic-transport regression."""
+import os
+kind = os.environ.get("LF_QUILT_MOTION_SCENE", "plane")
+matte = StandardMaterial("MovingMatte")
+matte.baseColor = float4(.6, .4, .2, 1)
+matte.roughness = 1.
+matte.specularParams = float4(0)
+camera = Camera()
+if kind == "plane":
+    node = sceneBuilder.addNode("MovingPlane", Transform(scaling=float3(100, 1, 100)))
+    mesh = sceneBuilder.addTriangleMesh(TriangleMesh.createQuad(), matte)
+    scale = float3(100, 1, 100)
+    start = float3(0)
+    velocity = float3(.4, .3, .2)
+    camera.position = float3(0, 3, 0)
+    camera.target = float3(0)
+    camera.up = float3(0, 0, -1)
+else:
+    # Diffuse/glossy interreflection and changing visibility, with the primary
+    # receiver static. Motion vectors alone cannot refresh these suffixes.
+    floor = StandardMaterial("StaticFloor")
+    floor.baseColor = float4(.7, .7, .7, 1)
+    floor.roughness = 1.
+    sceneBuilder.addMeshInstance(sceneBuilder.addNode("Floor", Transform(scaling=float3(8, 1, 8))),
+        sceneBuilder.addTriangleMesh(TriangleMesh.createQuad(), floor))
+    matte.metallic = .4
+    matte.roughness = .35
+    scale = float3(.8)
+    start = float3(-.5, .42, 0)
+    velocity = float3(1., 0, 0)
+    node = sceneBuilder.addNode("MovingBox", Transform(scaling=scale, translation=start))
+    mesh = sceneBuilder.addTriangleMesh(TriangleMesh.createCube(), matte)
+    camera.position = float3(0, 1.3, 3)
+    camera.target = float3(0, .4, 0)
+    camera.up = float3(0, 1, 0)
+sceneBuilder.addMeshInstance(node, mesh)
+animation = Animation("RigidMotion", node, 2.)
+animation.interpolationMode = Animation.InterpolationMode.Linear
+animation.addKeyframe(0., Transform(scaling=scale, translation=start))
+animation.addKeyframe(2., Transform(scaling=scale, translation=start + velocity * 2.))
+sceneBuilder.addAnimation(animation)
+sceneBuilder.envMap = EnvMap("test_scenes/envmaps/20050806-03_hd.hdr")
+camera.focalLength = 35
+camera.frameHeight = 24
+sceneBuilder.addCamera(camera)

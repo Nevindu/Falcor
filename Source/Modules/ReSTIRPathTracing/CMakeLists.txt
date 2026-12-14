@@ -5,7 +5,54 @@ file(GLOB_RECURSE PAIRED_REUSE_PATTERN_SOURCES
 )
 
 target_sources(ReSTIRPathTracing PRIVATE
+    LightField.cpp
+    LightFieldGrouping.cpp
+    LightField.h
+    LightField.slang
+    LightFieldTypes.slang
     ReSTIRPathTracing.cpp
+    ReSTIRPathTracingLF.cpp
+    LFInitial.cs.slang
+    LFFinalAnchorShift.cs.slang
+    LFShift.slang
+    LFEstimator.slang
+    LFStatistics.slang
+    LFGeometry.slang
+    LFMath.slang
+    LFReuse.cs.slang
+    LFNeighbors.slang
+    LFEPISelector.slang
+    LFEPIDirect.slang
+    LFEPINominal.slang
+    LFEPICells.h
+    LFEPICells.slangh
+    LFEPIProjectedCells.slangh
+    LFNominalViewMap.cs.slang
+    LFCompatibility.slang
+    LFCGNS.slang
+    LFSSATUniform.slang
+    LFSSAT.slang
+    LFSSATEnvelope.slang
+    LFEnvelopeProfile.cs.slang
+    LFRandomDisk.slang
+    LFSameViewTable.slang
+    LFSameViewRect.h
+    LFReciprocalGrid.h
+    LFSameViewRect.slang
+    LFSameViewR10.slangh
+    LFSameViewR10Prefix.slangh
+    LFQuiltDisk.slang
+    LFQuiltMotion.slang
+    LFTemporal.slang
+    LFTemporalGeometry.slang
+    LFTemporalDomains.slang
+    LFTemporalLookup.slang
+    LFTemporalViewCache.cs.slang
+    LFTemporal.cs.slang
+    LFVarianceProbe.cs.slang
+    LFFinalPoolProbe.cs.slang
+    LFProximitySelect.slang
+    LFProximityProbe.cs.slang
     ReSTIRPathTracing.h
     PathReservoir.slang
     ReflectTypes.cs.slang

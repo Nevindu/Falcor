@@ -1,0 +1,45 @@
+"""A visible finite point-source approximation in otherwise empty black space."""
+import json
+import math
+from pathlib import Path
+
+settings = json.loads((Path(__file__).resolve().parent / 'settings.json').read_text())
+convergence = float(settings['convergenceDistanceMeters'])
+depth = convergence + float(settings['depthOffsetMeters'])
+radius = float(settings['emitterDiameterMeters']) / 2.0
+xy = settings['emitterXYMeters']
+rgb = settings['emissionLinearRGB']
+assert math.isfinite(convergence) and convergence > 0
+assert math.isfinite(radius) and radius > 0
+assert math.isfinite(depth) and depth - radius > 0.01
+assert len(xy) == 2 and all(math.isfinite(v) for v in xy)
+assert len(rgb) == 3 and all(math.isfinite(v) and v >= 0 for v in rgb) and max(rgb) > 0
+
+# StandardMaterial supports camera-visible emission without a private shader
+# patch. The sole convex object has no external incident illumination.
+emitter = StandardMaterial('PSFEmitter')
+emitter.baseColor = float4(0, 0, 0, 1)
+emitter.metallic = 0.0
+emitter.roughness = 1.0
+emitter.emissiveColor = float3(*rgb)
+emitter.emissiveFactor = 1.0
+mesh = TriangleMesh.createSphere(radius=radius, segmentsU=64, segmentsV=32)
+node = sceneBuilder.addNode('PointSource', Transform(translation=float3(xy[0], xy[1], -depth)))
+sceneBuilder.addMeshInstance(node, sceneBuilder.addTriangleMesh(mesh, emitter))
+
+# No environment, floor, walls, analytic lights, or background geometry.
+camera = Camera()
+camera.position = float3(0, 0, 0)
+camera.target = float3(0, 0, -convergence)
+camera.up = float3(0, 1, 0)
+camera.focalLength = settings['focalLengthMillimeters']
+camera.frameHeight = settings['frameHeightMillimeters']
+width, height = settings['quiltDimensions']
+cols, rows = settings['quiltGrid']
+camera.aspectRatio = (width / cols) / (height / rows)
+camera.focalDistance = convergence
+camera.apertureRadius = 0.0  # Disparity without simulated camera defocus.
+camera.nearPlane = 0.01
+camera.farPlane = max(10.0, 2 * depth)
+sceneBuilder.addCamera(camera)
+sceneBuilder.selectedCamera = camera

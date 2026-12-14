@@ -72,7 +72,7 @@ struct SpecularMicrofacetBRDF : IBSDF, IDifferentiable
         float3 h = normalize(wi + wo);
         float wiDotH = dot(wi, h);
 
-        float D = evalNdfGGX(alpha, h.z);
+        float D = evalNdfGGX(alpha, h);
 #if SpecularMaskingFunction == SpecularMaskingFunctionSmithGGXSeparable
         float G = evalMaskingSmithGGXSeparable(alpha, wi.z, wo.z);
 #elif SpecularMaskingFunction == SpecularMaskingFunctionSmithGGXCorrelated
@@ -245,7 +245,7 @@ struct SpecularMicrofacetBSDF : IBSDF, IDifferentiable
         float wiDotH = dot(wi, h);
         float woDotH = dot(wo, h);
 
-        float D = evalNdfGGX(alpha, h.z);
+        float D = evalNdfGGX(alpha, h);
 #if SpecularMaskingFunction == SpecularMaskingFunctionSmithGGXSeparable
         float G = evalMaskingSmithGGXSeparable(alpha, wi.z, abs(wo.z));
 #elif SpecularMaskingFunction == SpecularMaskingFunctionSmithGGXCorrelated

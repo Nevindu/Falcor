@@ -97,14 +97,26 @@ namespace Falcor
         constexpr uint32_t kPairedNeighborMaxCount      = 5;
 
         constexpr uint32_t kDefaultMaxSamplesPerPixel = 16;
+
+        void validateSpatialOptions(const ReSTIRPathTracing::Options& options)
+        {
+            const uint32_t maxCount = options.usePairedNeighbors ? kPairedNeighborMaxCount : 16u;
+            FALCOR_CHECK(options.spatialNeighborCount >= 1 && options.spatialNeighborCount <= maxCount,
+                "ReSTIR spatialNeighborCount must be in [1, {}] for {} neighbours.",
+                maxCount, options.usePairedNeighbors ? "paired" : "unpaired");
+            if (options.usePairedNeighbors)
+                FALCOR_CHECK(options.spatialPairingStdevLevel >= 0 && options.spatialPairingStdevLevel < int(kPairedNeighborStdevLevels),
+                    "ReSTIR spatialPairingStdevLevel must be in [0, {}].", kPairedNeighborStdevLevels - 1);
+        }
     }
 
-    ReSTIRPathTracing::ReSTIRPathTracing(const ref<IScene>& pScene, const DefineList& ownerDefines, const Options& options)
-        : mpScene(pScene),
+    ReSTIRPathTracing::ReSTIRPathTracing(const ref<IScene>& pScene, const DefineList& ownerDefines, const Options& options, const LightField* lightField)
+        : mpLightField(lightField), mpScene(pScene),
         mpDevice(pScene->getDevice()),
         mOptions(options)
     {
         FALCOR_ASSERT(mpScene);
+        if (!mpLightField) validateSpatialOptions(mOptions);
 
         mpPixelDebug = std::make_unique<PixelDebug>(mpDevice);
 
@@ -118,7 +130,7 @@ namespace Falcor
 
         // Create neighbor offset texture.
         mpNeighborOffsets = createNeighborOffsetTexture(kNeighborOffsetCount);
-        mpPairedNeighborDeltas = createPairedNeighborDeltasTexture(mpDevice, mOptions.spatialNeighborCount, mOptions.spatialPairingStdevLevel);
+        // Paired tables are created lazily only for the normal paired spatial path.
     }
 
     DefineList ReSTIRPathTracing::getDefines() const
@@ -131,6 +143,19 @@ namespace Falcor
         defines.add("RETRACE_SCHEDULE_TYPE", std::to_string((uint32_t)mOptions.retraceScheduleType));
         defines.add("USE_AREA_RESERVOIRS", mOptions.useAreaReservoirs ? "1" : "0");
         defines.add("USE_DECOUPLED_SHADING", mOptions.useDecoupledShading ? "1" : "0");
+        defines.add("LF_DECOUPLED_SHADING", useLFDecoupledShading() ? "1" : "0");
+        defines.add("LF_INTERLACED_RGB_REUSE", useLFInterlacedRGBReuse() ? "1" : "0");
+        defines.add("LF_CACHE_POINT_PRIMARY_HITS", useLFPointPrimaryHitCache() ? "1" : "0");
+        defines.add("LF_TEMPORAL_PRIMARY_CACHE", useLFTemporalPrimaryCache() ? "1" : "0");
+        defines.add("LF_QUILT_MOTION_VECTORS", useLFQuiltMotionVectors() ? "1" : "0");
+        defines.add("LF_ANCHOR_RGB_REUSE", useLFAnchorRGBReuse() ? "1" : "0");
+        defines.add("LF_ANCHOR_RGB_SHIFT", useLFAnchorRGBShift() ? "1" : "0");
+        defines.add("LF_COMPACT_GEOMETRY_GATE", useLFCompactGeometryGate() ? "1" : "0");
+        defines.add("LF_COMPACT_POINT_RESERVOIRS", mpLightField && mpLightField->getOptions().compactPointReservoirs &&
+            mpLightField->getOptions().filter == "Point" ? "1" : "0");
+        defines.add("LF_CAPTURE_SELECTED_NEIGHBORS", mpLightField && mpLightField->getOptions().captureSelectedNeighbors ? "1" : "0");
+        defines.add("LF_SINGLETON_GROUPS", useLFSingletonGroups() ? "1" : "0");
+        defines.add("LF_SINGLETON_BYTE_VIEWS", mpLightField && mpLightField->getParams().viewCount <= 256u ? "1" : "0");
         defines.add("PAD_RANDOM_NUMBERS", "1");
         defines.add("FETCH_NRD_DATA_PASS", "0");
 
@@ -155,6 +180,31 @@ namespace Falcor
         var["samplesPerPixel"] = mStaticParams.samplesPerPixel != 0 ? mStaticParams.samplesPerPixel : kDefaultMaxSamplesPerPixel;
         var["specularMotionVectorRoughnessThreshold"] = mOptions.specularMotionVectorRoughnessThreshold;
         var["pathReservoirs"] = mpReservoirs;
+        if (mpLightField)
+        {
+            var["lfGroups"] = mpLFGroups;
+            var["lfTargetGroups"] = mpLFTargetGroups;
+            var["lfAnchors"] = mpLFAnchors;
+            var["lfGroupCount"] = mLFGroupCount;
+            var["lfCompactAnchorDispatch"] = mpLightField->interlaced() && mpLightField->getOptions().repurposing &&
+                mpLightField->getOptions().compactAnchorTracing;
+            var["lfStatistics"] = mpLFStatistics;
+            var["lfDiagnostics"] = mpLFDiagnostics;
+            var["lfEPIPrimaryGuide"] = mpLFEPIPrimaryGuide;
+            var["lfCaptureEPIPrimaryGuide"] = mpLightField->useEPIPrimaryHit();
+            var["lfPrimaryGeometry"] = mpLFCompatibilityHits;
+            var["lfGeometryGate"] = mpLFGeometryGate;
+            if (mpLightField->getOptions().captureSelectedNeighbors) var["lfSelectedNeighbors"] = mpLFSelectedNeighbors;
+            var["lfCapturePrimaryGeometry"] = mpLightField->getOptions().randomDiskGeometry == "SingleView" ||
+                mpLightField->getOptions().epiGeometryGate;
+            if (useLFPointPrimaryHitCache()) var["lfPointPrimaryHits"] = mpLFPointPrimaryHits;
+            if (useLFTemporalPrimaryCache())
+            {
+                var["lfPrimaryHitDistances"] = mpLFPrimaryHitDistances;
+                var["lfPreviousPointPrimaryHits"] = mpLFPreviousPointPrimaryHits;
+            }
+            if (useLFQuiltMotionVectors()) var["lfQuiltMotionVectors"] = mpLFQuiltMotionVectors;
+        }
         var["enableSpecularMotionVectors"] = mOptions.enableSpecularMotionVectors;
         var["enableDisocclusionMotionVectors"] = mOptions.enableDisocclusionMotionVectors;
         var["useDoFReconnectionShift"] = mOptions.useDoFReconnectionShift;
@@ -204,7 +254,8 @@ namespace Falcor
 
         dirty |= widget.checkbox("Include direct lighting in reservoirs", mOptions.sampleDI);
 
-        mRecompile |= widget.checkbox("Use Decoupled Shading", mOptions.useDecoupledShading);
+        if (!mpLightField || mpLightField->getOptions().representation == "Quilt")
+            mRecompile |= widget.checkbox("Use Decoupled Shading", mOptions.useDecoupledShading);
 
         mReallocate |= widget.checkbox("Use area reservoirs", mOptions.useAreaReservoirs);
 
@@ -278,7 +329,13 @@ namespace Falcor
             dirty |= group.var("Iterations", mOptions.spatialIterations, 0u, 8u);
             group.tooltip("Number of spatial resampling iterations.");
 
-            dirty |= group.checkbox("Use reciprocal neighbor selection", mOptions.usePairedNeighbors);
+            if (group.checkbox("Use reciprocal neighbor selection", mOptions.usePairedNeighbors))
+            {
+                if (mOptions.usePairedNeighbors)
+                    mOptions.spatialNeighborCount = std::min(mOptions.spatialNeighborCount, kPairedNeighborMaxCount);
+                mReallocate = true;
+                dirty = true;
+            }
 
             bool neighborCountChanged = group.var("Neighbor count", mOptions.spatialNeighborCount, 1u, (mOptions.usePairedNeighbors ? 5u : 16u));
             group.tooltip("Number of neighbor samples to resample per pixel and iteration.");
@@ -294,8 +351,7 @@ namespace Falcor
                 if (neighborCountChanged || stdevLevelChanged)
                 {
                     mOptions.spatialPairingStdevLevel = avgRadius / kPairedNeighborRadiusStep - 1;
-                    mpPairedNeighborDeltas =
-                        createPairedNeighborDeltasTexture(mpDevice, mOptions.spatialNeighborCount, mOptions.spatialPairingStdevLevel);
+                    // prepareResources() refreshes the tables before the next dispatch.
                 }
                 group.tooltip("Average spatial neighbor distance of the pairing texture");
             }
@@ -325,10 +381,13 @@ namespace Falcor
 
     void ReSTIRPathTracing::setOptions(const Options& options)
     {
+        if (!mpLightField) validateSpatialOptions(options);
         if (std::memcmp(&options, &mOptions, sizeof(Options)) != 0)
         {
             mOptions = options;
             mRecompile = true;
+            mReallocate = true;
+            mResetTemporalReservoirs = true;
         }
     }
 
@@ -352,6 +411,7 @@ namespace Falcor
 
         // Swap reservoirs.
         std::swap(mpReservoirs, mpPrevReservoirs);
+        if (useLFTemporalPrimaryCache()) std::swap(mpLFPointPrimaryHits, mpLFPreviousPointPrimaryHits);
         if (mOptions.computeTemporalDuplication)
             std::swap(mpTemporalCorrelationMap, mpPrevTemporalCorrelationMap);
         if (mOptions.useAreaReservoirs)
@@ -363,6 +423,7 @@ namespace Falcor
 
     void ReSTIRPathTracing::updateReSTIRPT(RenderContext* pRenderContext, const ref<Texture>& pMotionVectors, const ref<Texture>& pVBuffer, const ref<Texture>& pColorBuffer)
     {
+        if (mpLightField) { updateLightField(pRenderContext, pColorBuffer); return; }
         FALCOR_PROFILE(pRenderContext, "ReSTIRPathTracing::updateReSTIRPT");
 
         temporalResampling(pRenderContext, pMotionVectors, pVBuffer);
@@ -425,6 +486,8 @@ namespace Falcor
 
     void ReSTIRPathTracing::prepareResources(RenderContext* pRenderContext, const uint2& frameDim, const uint2& screenTiles)
     {
+        if (mpLightField) { prepareLightFieldResources(); return; }
+        preparePairedNeighborResources();
         // Create screen sized buffers.
         uint32_t tileCount = screenTiles.x * screenTiles.y;
         const uint32_t elementCount = tileCount * mPathTracerParams.kScreenTileDim.x * mPathTracerParams.kScreenTileDim.y;
@@ -540,6 +603,14 @@ namespace Falcor
 
         createComputePass(mpReflectTypes, kReflectTypesFile, defines, baseDesc);
 
+        if (mpLightField)
+        {
+            compileLightFieldPasses(defines, baseDesc);
+            mRecompile = false;
+            mResetTemporalReservoirs = true;
+            return;
+        }
+
         compileTemporalPasses(defines, baseDesc);
         compileSpatialPasses(defines, baseDesc);
 
@@ -649,8 +720,8 @@ namespace Falcor
     {
         // Paired-neighbor delta tables live at the root scope, not inside the constant buffer.
         auto rootVar = pPass->getRootVar();
-        rootVar["pairingDeltaTextures"] = mpPairedNeighborDeltas;
-        rootVar["pairingDeltaTextureSizes"] = mpPairedNeighborTextureSizes;
+        rootVar["pairingDeltaTextures"] = mOptions.usePairedNeighbors ? mpPairedNeighborDeltas : nullptr;
+        rootVar["pairingDeltaTextureSizes"] = mOptions.usePairedNeighbors ? mpPairedNeighborTextureSizes : nullptr;
 
         ShaderVar var = bindCommonPassVars(pRenderContext, pPass, cbName, bindPathTracer);
         var["neighborOffsets"] = mpNeighborOffsets;
@@ -1202,8 +1273,27 @@ namespace Falcor
         return mpDevice->createTexture1D(sampleCount, ResourceFormat::RG8Snorm, 1, 1, offsets.get());
     }
 
+    void ReSTIRPathTracing::preparePairedNeighborResources()
+    {
+        if (!mOptions.usePairedNeighbors || !mOptions.useSpatialResampling || mOptions.spatialIterations == 0)
+        {
+            mpPairedNeighborDeltas = nullptr;
+            mpPairedNeighborTextureSizes = nullptr;
+            return;
+        }
+        if (!mpPairedNeighborDeltas || !mpPairedNeighborTextureSizes ||
+            mPairedNeighborCount != mOptions.spatialNeighborCount || mPairedNeighborStdevLevel != mOptions.spatialPairingStdevLevel)
+        {
+            mpPairedNeighborDeltas = createPairedNeighborDeltasTexture(mpDevice, mOptions.spatialNeighborCount, mOptions.spatialPairingStdevLevel);
+            mPairedNeighborCount = mOptions.spatialNeighborCount;
+            mPairedNeighborStdevLevel = mOptions.spatialPairingStdevLevel;
+        }
+    }
+
     ref<Buffer> ReSTIRPathTracing::createPairedNeighborDeltasTexture(ref<Device> pDevice, uint32_t neighborCount, int stdevLevel)
     {
+        FALCOR_CHECK(neighborCount >= 1 && neighborCount <= kPairedNeighborMaxCount, "Unsupported paired neighbour count: {}", neighborCount);
+        FALCOR_CHECK(stdevLevel >= 0 && stdevLevel < int(kPairedNeighborStdevLevels), "Unsupported paired neighbour stdev level: {}", stdevLevel);
         // Avg radii: kPairedNeighborMinRadius, +step, +step, ... (kPairedNeighborStdevLevels entries).
         static const auto avg_radii = []() {
             std::array<int, kPairedNeighborStdevLevels> r{};
@@ -1223,16 +1313,17 @@ namespace Falcor
             std::string stdevname = oss.str();
 
             std::filesystem::path filename;
-            findFileInShaderDirectories(
-                "ReSTIRPathTracing/PairedReusePattern/neighborCount" + std::to_string(neighborCount) + "-" + "stdev" + stdevname + "/neighbor" + std::to_string(i) + ".png",
-                filename
-            );
+            const std::string pattern = "ReSTIRPathTracing/PairedReusePattern/neighborCount" + std::to_string(neighborCount) + "-" + "stdev" + stdevname + "/neighbor" + std::to_string(i) + ".png";
+            FALCOR_CHECK(findFileInShaderDirectories(pattern, filename), "Missing paired neighbour pattern: {}", pattern);
 
             // read texture
             Bitmap::UniqueConstPtr bitmap = Bitmap::createFromFile(filename, true, Bitmap::ImportFlags::None);
+            FALCOR_CHECK(bitmap, "Could not read paired neighbour pattern: {}", filename.string());
 
             uint32_t height = bitmap->getHeight();
             uint32_t width = bitmap->getWidth();
+            FALCOR_CHECK(width > 0 && height == width && width <= kPairedNeighborTextureExtent,
+                "Invalid paired neighbour pattern dimensions: {}x{}", width, height);
             uint16_t* data = (uint16_t*)bitmap->getData();
 
             // assume height == width
@@ -1251,10 +1342,10 @@ namespace Falcor
             }
         }
 
-        mpPairedNeighborTextureSizes = mpDevice->createStructuredBuffer(4, 5, ResourceBindFlags::ShaderResource, MemoryType::DeviceLocal, sizes.data(), false);
+        mpPairedNeighborTextureSizes = pDevice->createStructuredBuffer(sizeof(uint32_t), kPairedNeighborMaxCount, ResourceBindFlags::ShaderResource, MemoryType::DeviceLocal, sizes.data(), false);
 
         return mpDevice->createStructuredBuffer(
-            4, 256 * 256 * neighborCount, ResourceBindFlags::ShaderResource, MemoryType::DeviceLocal, arr.data(), false
+            sizeof(uint32_t), kPairedNeighborTextureExtent * kPairedNeighborTextureExtent * neighborCount, ResourceBindFlags::ShaderResource, MemoryType::DeviceLocal, arr.data(), false
         );
     }
 

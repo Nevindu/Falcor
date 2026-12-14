@@ -1,0 +1,10 @@
+# Closed dielectric-prefix regression, matching the read-only LF reference.
+sceneBuilder.importScene('test_scenes/cornell_box.pyscene')
+glass = StandardMaterial('HybridPrefixGlass')
+glass.baseColor = float4(1)
+glass.specularTransmission = 1.
+glass.indexOfRefraction = 1.5
+glass.roughness = 0.
+sceneBuilder.addMeshInstance(
+    sceneBuilder.addNode('ClosedGlassSlab', Transform(scaling=float3(10., 10., .04), translation=float3(0., .28, .7))),
+    sceneBuilder.addTriangleMesh(TriangleMesh.createCube(), glass))

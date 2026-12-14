@@ -1,0 +1,1853 @@
+{
+  "complete": true,
+  "kind": "Scene setup and CPU geometry validation; no renderer run",
+  "rendererRun": false,
+  "scene": "C:\\Users\\nevi\\workspace\\Light field rendering\\Falcor\\data\\light_field\\psf_point_aligned\\point_source.pyscene",
+  "graph": "C:\\Users\\nevi\\workspace\\Light field rendering\\Falcor\\scripts\\LightFieldPSFPointAligned.py",
+  "sourceAssets": "C:\\Users\\nevi\\workspace\\Light field rendering\\Falcor\\data\\light_field\\psf_point",
+  "sourceSHA256": {
+    "settings.json": "9534cae4120394feb390edcf8b5a49c39ccb6ceb1f81b17c26ad5ec441edbe2e",
+    "point_source.pyscene": "d2975be16bc377ff0813676e3338c677a9ebe7d0b9c5b68514a7fd2e36df7b82",
+    "calibration.json": "4257a69c021f0262c2c6ed882541702fc2ada10596473ca509c786701ecf9911"
+  },
+  "changedSetting": "emitterXYMeters",
+  "alignment": {
+    "view": 32,
+    "localPixel": [
+      184,
+      340
+    ],
+    "sourcePositionMeters": [
+      3.889199984289998e-05,
+      0.000754084625052367,
+      -1.5
+    ],
+    "displacementMillimeters": [
+      0.03889199984289998,
+      0.754084625052367
+    ]
+  },
+  "original": {
+    "geometry": "Ideal ray-sphere intersection with off-axis quilt camera model",
+    "viewsWithHits": 0,
+    "totalHits": 0,
+    "weakestClosestRayMarginMeters": -0.0003022540587662907,
+    "disparityPixelsPerView": 3.0515751131250015,
+    "views": [
+      {
+        "view": 0,
+        "projectedCenter": [
+          86.32380882343745,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0001301000162139119
+      },
+      {
+        "view": 1,
+        "projectedCenter": [
+          89.37538393656244,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0001707071859524779
+      },
+      {
+        "view": 2,
+        "projectedCenter": [
+          92.42695904968745,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00021570692130297323
+      },
+      {
+        "view": 3,
+        "projectedCenter": [
+          95.47853416281245,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0002646252401670641
+      },
+      {
+        "view": 4,
+        "projectedCenter": [
+          98.53010927593746,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0002578784557798121
+      },
+      {
+        "view": 5,
+        "projectedCenter": [
+          101.58168438906246,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00021214809067268822
+      },
+      {
+        "view": 6,
+        "projectedCenter": [
+          104.63325950218746,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00016930592562213484
+      },
+      {
+        "view": 7,
+        "projectedCenter": [
+          107.68483461531245,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00012993242641685086
+      },
+      {
+        "view": 8,
+        "projectedCenter": [
+          110.73640972843747,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -9.467312686263767e-05
+      },
+      {
+        "view": 9,
+        "projectedCenter": [
+          113.78798484156246,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -6.422339705854671e-05
+      },
+      {
+        "view": 10,
+        "projectedCenter": [
+          116.83955995468747,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -3.9299374959232626e-05
+      },
+      {
+        "view": 11,
+        "projectedCenter": [
+          119.89113506781247,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -2.0593261351657503e-05
+      },
+      {
+        "view": 12,
+        "projectedCenter": [
+          122.94271018093747,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -8.71523375041189e-06
+      },
+      {
+        "view": 13,
+        "projectedCenter": [
+          125.99428529406248,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -4.130138115228973e-06
+      },
+      {
+        "view": 14,
+        "projectedCenter": [
+          129.0458604071875,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -7.1025105652009445e-06
+      },
+      {
+        "view": 15,
+        "projectedCenter": [
+          132.09743552031247,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -1.7664704548014682e-05
+      },
+      {
+        "view": 16,
+        "projectedCenter": [
+          135.14901063343748,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -3.561759868092487e-05
+      },
+      {
+        "view": 17,
+        "projectedCenter": [
+          138.20058574656247,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -6.0563225644177086e-05
+      },
+      {
+        "view": 18,
+        "projectedCenter": [
+          141.25216085968748,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -9.195897714564538e-05
+      },
+      {
+        "view": 19,
+        "projectedCenter": [
+          144.3037359728125,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00012917869662217854
+      },
+      {
+        "view": 20,
+        "projectedCenter": [
+          147.3553110859375,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00017156791544438953
+      },
+      {
+        "view": 21,
+        "projectedCenter": [
+          150.40688619906248,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0002184859877143512
+      },
+      {
+        "view": 22,
+        "projectedCenter": [
+          153.4584613121875,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00026933343561126
+      },
+      {
+        "view": 23,
+        "projectedCenter": [
+          156.51003642531248,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0003022540587662907
+      },
+      {
+        "view": 24,
+        "projectedCenter": [
+          159.5616115384375,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0002504919104724943
+      },
+      {
+        "view": 25,
+        "projectedCenter": [
+          162.6131866515625,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00020186760452862887
+      },
+      {
+        "view": 26,
+        "projectedCenter": [
+          165.66476176468748,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00015697862062478984
+      },
+      {
+        "view": 27,
+        "projectedCenter": [
+          168.7163368778125,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00011649153306598039
+      },
+      {
+        "view": 28,
+        "projectedCenter": [
+          171.7679119909375,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -8.112736789544985e-05
+      },
+      {
+        "view": 29,
+        "projectedCenter": [
+          174.8194871040625,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -5.163191707285939e-05
+      },
+      {
+        "view": 30,
+        "projectedCenter": [
+          177.8710622171875,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -2.872830018550048e-05
+      },
+      {
+        "view": 31,
+        "projectedCenter": [
+          180.9226373303125,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -1.3053393352998894e-05
+      },
+      {
+        "view": 32,
+        "projectedCenter": [
+          183.9742124434375,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -5.086635123499649e-06
+      },
+      {
+        "view": 33,
+        "projectedCenter": [
+          187.0257875565625,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -5.086635123499649e-06
+      },
+      {
+        "view": 34,
+        "projectedCenter": [
+          190.0773626696875,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -1.3053393352998894e-05
+      },
+      {
+        "view": 35,
+        "projectedCenter": [
+          193.1289377828125,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -2.872830018550048e-05
+      },
+      {
+        "view": 36,
+        "projectedCenter": [
+          196.1805128959375,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -5.163191707285939e-05
+      },
+      {
+        "view": 37,
+        "projectedCenter": [
+          199.2320880090625,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -8.112736789544985e-05
+      },
+      {
+        "view": 38,
+        "projectedCenter": [
+          202.2836631221875,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00011649153306598039
+      },
+      {
+        "view": 39,
+        "projectedCenter": [
+          205.33523823531252,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00015697862062478984
+      },
+      {
+        "view": 40,
+        "projectedCenter": [
+          208.3868133484375,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00020186760452862887
+      },
+      {
+        "view": 41,
+        "projectedCenter": [
+          211.4383884615625,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0002504919104724943
+      },
+      {
+        "view": 42,
+        "projectedCenter": [
+          214.48996357468752,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0003022540587662907
+      },
+      {
+        "view": 43,
+        "projectedCenter": [
+          217.5415386878125,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00026933343561126
+      },
+      {
+        "view": 44,
+        "projectedCenter": [
+          220.59311380093752,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0002184859877143512
+      },
+      {
+        "view": 45,
+        "projectedCenter": [
+          223.6446889140625,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00017156791544438953
+      },
+      {
+        "view": 46,
+        "projectedCenter": [
+          226.6962640271875,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00012917869662217854
+      },
+      {
+        "view": 47,
+        "projectedCenter": [
+          229.74783914031252,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -9.195897714564538e-05
+      },
+      {
+        "view": 48,
+        "projectedCenter": [
+          232.79941425343753,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -6.0563225644177086e-05
+      },
+      {
+        "view": 49,
+        "projectedCenter": [
+          235.85098936656252,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -3.561759868092487e-05
+      },
+      {
+        "view": 50,
+        "projectedCenter": [
+          238.90256447968753,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -1.7664704548014682e-05
+      },
+      {
+        "view": 51,
+        "projectedCenter": [
+          241.9541395928125,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -7.1025105652009445e-06
+      },
+      {
+        "view": 52,
+        "projectedCenter": [
+          245.00571470593752,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -4.130138115228973e-06
+      },
+      {
+        "view": 53,
+        "projectedCenter": [
+          248.05728981906253,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -8.71523375041189e-06
+      },
+      {
+        "view": 54,
+        "projectedCenter": [
+          251.10886493218754,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -2.0593261351657503e-05
+      },
+      {
+        "view": 55,
+        "projectedCenter": [
+          254.16044004531253,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -3.9299374959232626e-05
+      },
+      {
+        "view": 56,
+        "projectedCenter": [
+          257.21201515843757,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -6.422339705854671e-05
+      },
+      {
+        "view": 57,
+        "projectedCenter": [
+          260.2635902715625,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -9.467312686263767e-05
+      },
+      {
+        "view": 58,
+        "projectedCenter": [
+          263.31516538468753,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00012993242641685086
+      },
+      {
+        "view": 59,
+        "projectedCenter": [
+          266.36674049781254,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00016930592562213484
+      },
+      {
+        "view": 60,
+        "projectedCenter": [
+          269.41831561093755,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00021214809067268822
+      },
+      {
+        "view": 61,
+        "projectedCenter": [
+          272.46989072406257,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0002578784557798121
+      },
+      {
+        "view": 62,
+        "projectedCenter": [
+          275.5214658371875,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0002646252401670641
+      },
+      {
+        "view": 63,
+        "projectedCenter": [
+          278.57304095031253,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.00021570692130297323
+      },
+      {
+        "view": 64,
+        "projectedCenter": [
+          281.62461606343754,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0001707071859524779
+      },
+      {
+        "view": 65,
+        "projectedCenter": [
+          284.67619117656255,
+          340.5
+        ],
+        "hits": [],
+        "closestRayInteriorMarginMeters": -0.0001301000162139119
+      }
+    ]
+  },
+  "aligned": {
+    "geometry": "Ideal ray-sphere intersection with off-axis quilt camera model",
+    "viewsWithHits": 66,
+    "totalHits": 68,
+    "weakestClosestRayMarginMeters": 2.4541888598198598e-05,
+    "disparityPixelsPerView": 3.0515751131250015,
+    "views": [
+      {
+        "view": 0,
+        "projectedCenter": [
+          86.34959637999995,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              86,
+              340
+            ],
+            "centerDistanceMeters": 0.0004897860597034464,
+            "idealSphereInteriorMarginMeters": 0.00026021394029655364
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00026021394029655364
+      },
+      {
+        "view": 1,
+        "projectedCenter": [
+          89.40117149312495,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              89,
+              340
+            ],
+            "centerDistanceMeters": 0.0005644032541548124,
+            "idealSphereInteriorMarginMeters": 0.0001855967458451876
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0001855967458451876
+      },
+      {
+        "view": 2,
+        "projectedCenter": [
+          92.45274660624996,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              92,
+              340
+            ],
+            "centerDistanceMeters": 0.0006395759086514629,
+            "idealSphereInteriorMarginMeters": 0.00011042409134853716
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00011042409134853716
+      },
+      {
+        "view": 3,
+        "projectedCenter": [
+          95.50432171937496,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              95,
+              340
+            ],
+            "centerDistanceMeters": 0.0007152837099175534,
+            "idealSphereInteriorMarginMeters": 3.471629008244663e-05
+          },
+          {
+            "pixel": [
+              96,
+              340
+            ],
+            "centerDistanceMeters": 0.0007027984177936517,
+            "idealSphereInteriorMarginMeters": 4.7201582206348315e-05
+          }
+        ],
+        "closestRayInteriorMarginMeters": 4.7201582206348315e-05
+      },
+      {
+        "view": 4,
+        "projectedCenter": [
+          98.55589683249997,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              99,
+              340
+            ],
+            "centerDistanceMeters": 0.0006321314209745357,
+            "idealSphereInteriorMarginMeters": 0.00011786857902546433
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00011786857902546433
+      },
+      {
+        "view": 5,
+        "projectedCenter": [
+          101.60747194562497,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              102,
+              340
+            ],
+            "centerDistanceMeters": 0.0005608424957824026,
+            "idealSphereInteriorMarginMeters": 0.00018915750421759738
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00018915750421759738
+      },
+      {
+        "view": 6,
+        "projectedCenter": [
+          104.65904705874996,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              105,
+              340
+            ],
+            "centerDistanceMeters": 0.0004889498162949112,
+            "idealSphereInteriorMarginMeters": 0.00026105018370508877
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00026105018370508877
+      },
+      {
+        "view": 7,
+        "projectedCenter": [
+          107.71062217187496,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              108,
+              340
+            ],
+            "centerDistanceMeters": 0.00041647268607389554,
+            "idealSphereInteriorMarginMeters": 0.0003335273139261045
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0003335273139261045
+      },
+      {
+        "view": 8,
+        "projectedCenter": [
+          110.76219728499997,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              111,
+              340
+            ],
+            "centerDistanceMeters": 0.0003434315351806565,
+            "idealSphereInteriorMarginMeters": 0.0004065684648193435
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0004065684648193435
+      },
+      {
+        "view": 9,
+        "projectedCenter": [
+          113.81377239812497,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              114,
+              340
+            ],
+            "centerDistanceMeters": 0.0002698479132913984,
+            "idealSphereInteriorMarginMeters": 0.00048015208670860164
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00048015208670860164
+      },
+      {
+        "view": 10,
+        "projectedCenter": [
+          116.86534751124998,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              117,
+              340
+            ],
+            "centerDistanceMeters": 0.00019574447876351817,
+            "idealSphereInteriorMarginMeters": 0.0005542555212364818
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0005542555212364818
+      },
+      {
+        "view": 11,
+        "projectedCenter": [
+          119.91692262437498,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              120,
+              340
+            ],
+            "centerDistanceMeters": 0.00012114498352053993,
+            "idealSphereInteriorMarginMeters": 0.00062885501647946
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00062885501647946
+      },
+      {
+        "view": 12,
+        "projectedCenter": [
+          122.96849773749997,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              123,
+              340
+            ],
+            "centerDistanceMeters": 4.6074253650594804e-05,
+            "idealSphereInteriorMarginMeters": 0.0007039257463494052
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0007039257463494052
+      },
+      {
+        "view": 13,
+        "projectedCenter": [
+          126.02007285062497,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              126,
+              340
+            ],
+            "centerDistanceMeters": 2.9441834366779513e-05,
+            "idealSphereInteriorMarginMeters": 0.0007205581656332205
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0007205581656332205
+      },
+      {
+        "view": 14,
+        "projectedCenter": [
+          129.07164796374997,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              129,
+              340
+            ],
+            "centerDistanceMeters": 0.00010537638186265784,
+            "idealSphereInteriorMarginMeters": 0.0006446236181373422
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0006446236181373422
+      },
+      {
+        "view": 15,
+        "projectedCenter": [
+          132.12322307687498,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              132,
+              340
+            ],
+            "centerDistanceMeters": 0.00018170150063920928,
+            "idealSphereInteriorMarginMeters": 0.0005682984993607907
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0005682984993607907
+      },
+      {
+        "view": 16,
+        "projectedCenter": [
+          135.17479819,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              135,
+              340
+            ],
+            "centerDistanceMeters": 0.0002583883500880035,
+            "idealSphereInteriorMarginMeters": 0.0004916116499119965
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0004916116499119965
+      },
+      {
+        "view": 17,
+        "projectedCenter": [
+          138.22637330312497,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              138,
+              340
+            ],
+            "centerDistanceMeters": 0.00033540717873378956,
+            "idealSphereInteriorMarginMeters": 0.00041459282126621045
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00041459282126621045
+      },
+      {
+        "view": 18,
+        "projectedCenter": [
+          141.27794841624996,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              141,
+              340
+            ],
+            "centerDistanceMeters": 0.0004127273701405485,
+            "idealSphereInteriorMarginMeters": 0.0003372726298594515
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0003372726298594515
+      },
+      {
+        "view": 19,
+        "projectedCenter": [
+          144.32952352937497,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              144,
+              340
+            ],
+            "centerDistanceMeters": 0.0004903174930803948,
+            "idealSphereInteriorMarginMeters": 0.00025968250691960526
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00025968250691960526
+      },
+      {
+        "view": 20,
+        "projectedCenter": [
+          147.38109864249998,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              147,
+              340
+            ],
+            "centerDistanceMeters": 0.0005681453558357905,
+            "idealSphereInteriorMarginMeters": 0.00018185464416420956
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00018185464416420956
+      },
+      {
+        "view": 21,
+        "projectedCenter": [
+          150.432673755625,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              150,
+              340
+            ],
+            "centerDistanceMeters": 0.0006461780644674216,
+            "idealSphereInteriorMarginMeters": 0.00010382193553257842
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00010382193553257842
+      },
+      {
+        "view": 22,
+        "projectedCenter": [
+          153.48424886875,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              153,
+              340
+            ],
+            "centerDistanceMeters": 0.0007243820848495676,
+            "idealSphereInteriorMarginMeters": 2.5617915150432454e-05
+          }
+        ],
+        "closestRayInteriorMarginMeters": 2.5617915150432454e-05
+      },
+      {
+        "view": 23,
+        "projectedCenter": [
+          156.53582398187498,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              157,
+              340
+            ],
+            "centerDistanceMeters": 0.0006953063586024075,
+            "idealSphereInteriorMarginMeters": 5.469364139759256e-05
+          }
+        ],
+        "closestRayInteriorMarginMeters": 5.469364139759256e-05
+      },
+      {
+        "view": 24,
+        "projectedCenter": [
+          159.587399095,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              160,
+              340
+            ],
+            "centerDistanceMeters": 0.0006188852775089725,
+            "idealSphereInteriorMarginMeters": 0.0001311147224910275
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0001311147224910275
+      },
+      {
+        "view": 25,
+        "projectedCenter": [
+          162.63897420812498,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              163,
+              340
+            ],
+            "centerDistanceMeters": 0.0005421766962222677,
+            "idealSphereInteriorMarginMeters": 0.00020782330377773234
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00020782330377773234
+      },
+      {
+        "view": 26,
+        "projectedCenter": [
+          165.69054932125,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              166,
+              340
+            ],
+            "centerDistanceMeters": 0.0004652136011445989,
+            "idealSphereInteriorMarginMeters": 0.0002847863988554011
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0002847863988554011
+      },
+      {
+        "view": 27,
+        "projectedCenter": [
+          168.742124434375,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              169,
+              340
+            ],
+            "centerDistanceMeters": 0.00038802954726008704,
+            "idealSphereInteriorMarginMeters": 0.000361970452739913
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.000361970452739913
+      },
+      {
+        "view": 28,
+        "projectedCenter": [
+          171.79369954749998,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              172,
+              340
+            ],
+            "centerDistanceMeters": 0.0003106585873602676,
+            "idealSphereInteriorMarginMeters": 0.00043934141263973244
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00043934141263973244
+      },
+      {
+        "view": 29,
+        "projectedCenter": [
+          174.845274660625,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              175,
+              340
+            ],
+            "centerDistanceMeters": 0.00023313519869299065,
+            "idealSphereInteriorMarginMeters": 0.0005168648013070094
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0005168648013070094
+      },
+      {
+        "view": 30,
+        "projectedCenter": [
+          177.89684977375,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              178,
+              340
+            ],
+            "centerDistanceMeters": 0.00015549420739375085,
+            "idealSphereInteriorMarginMeters": 0.0005945057926062491
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0005945057926062491
+      },
+      {
+        "view": 31,
+        "projectedCenter": [
+          180.948424886875,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              181,
+              340
+            ],
+            "centerDistanceMeters": 7.777071107926734e-05,
+            "idealSphereInteriorMarginMeters": 0.0006722292889207327
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0006722292889207327
+      },
+      {
+        "view": 32,
+        "projectedCenter": [
+          184.0,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              184,
+              340
+            ],
+            "centerDistanceMeters": 7.058472983370657e-22,
+            "idealSphereInteriorMarginMeters": 0.00075
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00075
+      },
+      {
+        "view": 33,
+        "projectedCenter": [
+          187.051575113125,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              187,
+              340
+            ],
+            "centerDistanceMeters": 7.778252283756797e-05,
+            "idealSphereInteriorMarginMeters": 0.0006722174771624321
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0006722174771624321
+      },
+      {
+        "view": 34,
+        "projectedCenter": [
+          190.10315022625,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              190,
+              340
+            ],
+            "centerDistanceMeters": 0.00015554142215852887,
+            "idealSphereInteriorMarginMeters": 0.0005944585778414711
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0005944585778414711
+      },
+      {
+        "view": 35,
+        "projectedCenter": [
+          193.154725339375,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              193,
+              340
+            ],
+            "centerDistanceMeters": 0.000233241311090635,
+            "idealSphereInteriorMarginMeters": 0.0005167586889093651
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0005167586889093651
+      },
+      {
+        "view": 36,
+        "projectedCenter": [
+          196.20630045250002,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              196,
+              340
+            ],
+            "centerDistanceMeters": 0.000310846931590658,
+            "idealSphereInteriorMarginMeters": 0.000439153068409342
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.000439153068409342
+      },
+      {
+        "view": 37,
+        "projectedCenter": [
+          199.257875565625,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              199,
+              340
+            ],
+            "centerDistanceMeters": 0.00038832323420034026,
+            "idealSphereInteriorMarginMeters": 0.00036167676579965975
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00036167676579965975
+      },
+      {
+        "view": 38,
+        "projectedCenter": [
+          202.30945067875,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              202,
+              340
+            ],
+            "centerDistanceMeters": 0.00046563545671210677,
+            "idealSphereInteriorMarginMeters": 0.00028436454328789325
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00028436454328789325
+      },
+      {
+        "view": 39,
+        "projectedCenter": [
+          205.36102579187502,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              205,
+              340
+            ],
+            "centerDistanceMeters": 0.0005427492013353539,
+            "idealSphereInteriorMarginMeters": 0.0002072507986646461
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0002072507986646461
+      },
+      {
+        "view": 40,
+        "projectedCenter": [
+          208.412600905,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              208,
+              340
+            ],
+            "centerDistanceMeters": 0.0006196305099682959,
+            "idealSphereInteriorMarginMeters": 0.0001303694900317041
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0001303694900317041
+      },
+      {
+        "view": 41,
+        "projectedCenter": [
+          211.46417601812502,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              211,
+              340
+            ],
+            "centerDistanceMeters": 0.0006962459371975856,
+            "idealSphereInteriorMarginMeters": 5.375406280241446e-05
+          }
+        ],
+        "closestRayInteriorMarginMeters": 5.375406280241446e-05
+      },
+      {
+        "view": 42,
+        "projectedCenter": [
+          214.51575113125003,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              215,
+              340
+            ],
+            "centerDistanceMeters": 0.0007254581114018014,
+            "idealSphereInteriorMarginMeters": 2.4541888598198598e-05
+          }
+        ],
+        "closestRayInteriorMarginMeters": 2.4541888598198598e-05
+      },
+      {
+        "view": 43,
+        "projectedCenter": [
+          217.567326244375,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              218,
+              340
+            ],
+            "centerDistanceMeters": 0.0006472314906349106,
+            "idealSphereInteriorMarginMeters": 0.00010276850936508943
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00010276850936508943
+      },
+      {
+        "view": 44,
+        "projectedCenter": [
+          220.61890135750002,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              221,
+              340
+            ],
+            "centerDistanceMeters": 0.0005691530396293691,
+            "idealSphereInteriorMarginMeters": 0.00018084696037063092
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00018084696037063092
+      },
+      {
+        "view": 45,
+        "projectedCenter": [
+          223.670476470625,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              224,
+              340
+            ],
+            "centerDistanceMeters": 0.0004912567035791378,
+            "idealSphereInteriorMarginMeters": 0.0002587432964208622
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0002587432964208622
+      },
+      {
+        "view": 46,
+        "projectedCenter": [
+          226.72205158375002,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              227,
+              340
+            ],
+            "centerDistanceMeters": 0.0004135758406079841,
+            "idealSphereInteriorMarginMeters": 0.0003364241593920159
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0003364241593920159
+      },
+      {
+        "view": 47,
+        "projectedCenter": [
+          229.77362669687503,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              230,
+              340
+            ],
+            "centerDistanceMeters": 0.0003361431568106916,
+            "idealSphereInteriorMarginMeters": 0.0004138568431893084
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0004138568431893084
+      },
+      {
+        "view": 48,
+        "projectedCenter": [
+          232.82520181000004,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              233,
+              340
+            ],
+            "centerDistanceMeters": 0.00025899064486103904,
+            "idealSphereInteriorMarginMeters": 0.0004910093551389609
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0004910093551389609
+      },
+      {
+        "view": 49,
+        "projectedCenter": [
+          235.87677692312502,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              236,
+              340
+            ],
+            "centerDistanceMeters": 0.00018214952641383268,
+            "idealSphereInteriorMarginMeters": 0.0005678504735861673
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0005678504735861673
+      },
+      {
+        "view": 50,
+        "projectedCenter": [
+          238.92835203625003,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              239,
+              340
+            ],
+            "centerDistanceMeters": 0.00010565019849586797,
+            "idealSphereInteriorMarginMeters": 0.0006443498015041321
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0006443498015041321
+      },
+      {
+        "view": 51,
+        "projectedCenter": [
+          241.97992714937502,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              242,
+              340
+            ],
+            "centerDistanceMeters": 2.952218404854674e-05,
+            "idealSphereInteriorMarginMeters": 0.0007204778159514533
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0007204778159514533
+      },
+      {
+        "view": 52,
+        "projectedCenter": [
+          245.03150226250003,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              245,
+              340
+            ],
+            "centerDistanceMeters": 4.620591325228334e-05,
+            "idealSphereInteriorMarginMeters": 0.0007037940867477166
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0007037940867477166
+      },
+      {
+        "view": 53,
+        "projectedCenter": [
+          248.08307737562504,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              248,
+              340
+            ],
+            "centerDistanceMeters": 0.00012150644980407402,
+            "idealSphereInteriorMarginMeters": 0.000628493550195926
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.000628493550195926
+      },
+      {
+        "view": 54,
+        "projectedCenter": [
+          251.13465248875002,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              251,
+              340
+            ],
+            "centerDistanceMeters": 0.00019635277845381227,
+            "idealSphereInteriorMarginMeters": 0.0005536472215461877
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0005536472215461877
+      },
+      {
+        "view": 55,
+        "projectedCenter": [
+          254.18622760187503,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              254,
+              340
+            ],
+            "centerDistanceMeters": 0.00027071928041438057,
+            "idealSphereInteriorMarginMeters": 0.00047928071958561945
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00047928071958561945
+      },
+      {
+        "view": 56,
+        "projectedCenter": [
+          257.23780271500004,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              257,
+              340
+            ],
+            "centerDistanceMeters": 0.00034458139272423974,
+            "idealSphereInteriorMarginMeters": 0.0004054186072757603
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0004054186072757603
+      },
+      {
+        "view": 57,
+        "projectedCenter": [
+          260.28937782812505,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              260,
+              340
+            ],
+            "centerDistanceMeters": 0.0004179156312837385,
+            "idealSphereInteriorMarginMeters": 0.00033208436871626153
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00033208436871626153
+      },
+      {
+        "view": 58,
+        "projectedCenter": [
+          263.34095294125007,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              263,
+              340
+            ],
+            "centerDistanceMeters": 0.0004906996095286496,
+            "idealSphereInteriorMarginMeters": 0.0002593003904713504
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.0002593003904713504
+      },
+      {
+        "view": 59,
+        "projectedCenter": [
+          266.392528054375,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              266,
+              340
+            ],
+            "centerDistanceMeters": 0.0005629120528293983,
+            "idealSphereInteriorMarginMeters": 0.00018708794717060167
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00018708794717060167
+      },
+      {
+        "view": 60,
+        "projectedCenter": [
+          269.44410316750003,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              269,
+              340
+            ],
+            "centerDistanceMeters": 0.0006345328087239982,
+            "idealSphereInteriorMarginMeters": 0.00011546719127600183
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00011546719127600183
+      },
+      {
+        "view": 61,
+        "projectedCenter": [
+          272.49567828062504,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              272,
+              340
+            ],
+            "centerDistanceMeters": 0.0007055428531201834,
+            "idealSphereInteriorMarginMeters": 4.44571468798166e-05
+          },
+          {
+            "pixel": [
+              273,
+              340
+            ],
+            "centerDistanceMeters": 0.0007180707785755844,
+            "idealSphereInteriorMarginMeters": 3.192922142441557e-05
+          }
+        ],
+        "closestRayInteriorMarginMeters": 4.44571468798166e-05
+      },
+      {
+        "view": 62,
+        "projectedCenter": [
+          275.54725339375005,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              276,
+              340
+            ],
+            "centerDistanceMeters": 0.0006421342958864604,
+            "idealSphereInteriorMarginMeters": 0.00010786570411353957
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00010786570411353957
+      },
+      {
+        "view": 63,
+        "projectedCenter": [
+          278.59882850687507,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              279,
+              340
+            ],
+            "centerDistanceMeters": 0.0005667179360342666,
+            "idealSphereInteriorMarginMeters": 0.00018328206396573342
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00018328206396573342
+      },
+      {
+        "view": 64,
+        "projectedCenter": [
+          281.6504036200001,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              282,
+              340
+            ],
+            "centerDistanceMeters": 0.0004918428599593588,
+            "idealSphereInteriorMarginMeters": 0.00025815714004064126
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00025815714004064126
+      },
+      {
+        "view": 65,
+        "projectedCenter": [
+          284.7019787331251,
+          340.0
+        ],
+        "hits": [
+          {
+            "pixel": [
+              285,
+              340
+            ],
+            "centerDistanceMeters": 0.00041752910030292426,
+            "idealSphereInteriorMarginMeters": 0.00033247089969707576
+          }
+        ],
+        "closestRayInteriorMarginMeters": 0.00033247089969707576
+      }
+    ]
+  },
+  "qualification": "Counts here are CPU ideal-sphere predictions. Saved Falcor mesh rendering has not yet been run for this variant.",
+  "outputSHA256": {
+    "C:\\Users\\nevi\\workspace\\Light field rendering\\Falcor\\data\\light_field\\psf_point_aligned\\settings.json": "ad4b6bbd956e94ae88c2dafc6d27e4a83e358257dd7e8e9d3aca6076d11cf182",
+    "C:\\Users\\nevi\\workspace\\Light field rendering\\Falcor\\data\\light_field\\psf_point_aligned\\point_source.pyscene": "d2975be16bc377ff0813676e3338c677a9ebe7d0b9c5b68514a7fd2e36df7b82",
+    "C:\\Users\\nevi\\workspace\\Light field rendering\\Falcor\\data\\light_field\\psf_point_aligned\\calibration.json": "4257a69c021f0262c2c6ed882541702fc2ada10596473ca509c786701ecf9911",
+    "C:\\Users\\nevi\\workspace\\Light field rendering\\Falcor\\scripts\\LightFieldPSFPointAligned.py": "59def12c464d6441cdbb42483e096e268f4624c27c6dab2a885dcda15367944e"
+  }
+}

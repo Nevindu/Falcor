@@ -15,6 +15,7 @@ target_sources(PathTracer PRIVATE
     PathTracerUtils.slang
     ReflectTypes.cs.slang
     ResolvePass.cs.slang
+    ResolveLightField.cs.slang
     ResolveReSTIRPTPass.cs.slang
     ReSTIRPTData.slang
     LightTileRISHelper.slang

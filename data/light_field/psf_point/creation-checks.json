@@ -1,0 +1,32 @@
+{
+  "validation": "Python syntax and analytic ray/projection checks only; no Falcor renderer run",
+  "tile": [
+    372,
+    682
+  ],
+  "viewCount": 66,
+  "sourceDepthMeters": 1.5,
+  "zeroDisparityDepthMeters": 1.2,
+  "diameterPixelsCentralApprox": 0.9945833333333334,
+  "disparityPixelsPerView": 3.0515751131250015,
+  "extremeViewDisparityPixels": 198.3523823531251,
+  "firstViewCenter": [
+    86.32380882343745,
+    340.5
+  ],
+  "lastViewCenter": [
+    284.67619117656255,
+    340.5
+  ],
+  "allViewCentersInBounds": true,
+  "baseCalibration": {
+    "path": "C:\\Users\\nevi\\workspace\\Light field rendering\\Falcor\\data\\light_field\\looking_glass_go.json",
+    "sha256": "3a3ebcfc4ba489e3b08fa8a14033607d80da6bacb4eab7dfa59a7a1a5f1cd68b"
+  },
+  "assetSHA256": {
+    "data\\light_field\\psf_point\\point_source.pyscene": "d2975be16bc377ff0813676e3338c677a9ebe7d0b9c5b68514a7fd2e36df7b82",
+    "scripts\\LightFieldPSF.py": "b6452e8f37385f93adfda7ada9ca9d2067d4fb464cbffdaa3fafd44e53aa31f6",
+    "data\\light_field\\psf_point\\settings.json": "9534cae4120394feb390edcf8b5a49c39ccb6ceb1f81b17c26ad5ec441edbe2e",
+    "data\\light_field\\psf_point\\calibration.json": "4257a69c021f0262c2c6ed882541702fc2ada10596473ca509c786701ecf9911"
+  }
+}

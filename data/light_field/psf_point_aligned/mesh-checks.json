@@ -1,0 +1,625 @@
+{
+  "complete": true,
+  "rendererRun": false,
+  "method": "CPU ray-triangle tests of reconstructed TriangleMesh::createSphere(64,32)",
+  "qualification": "Float32 local mesh positions and float64 CPU intersection arithmetic; not a bit-exact emulation of GPU traversal.",
+  "sourceImplementation": "C:\\Users\\nevi\\workspace\\Light field rendering\\Falcor\\Source\\Falcor\\Scene\\TriangleMesh.cpp",
+  "vertices": 2145,
+  "triangles": 4096,
+  "nondegenerateTriangles": 3968,
+  "minimumFacePlaneRadiusMeters": 0.0007481964148639349,
+  "maximumTessellationSagMeters": 1.8035916553231328e-06,
+  "visibleViews": 66,
+  "totalLitPixels": 68,
+  "matchesIdealSphereHitCoordinates": true,
+  "views": [
+    {
+      "view": 0,
+      "pixels": [
+        [
+          86,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 1,
+      "pixels": [
+        [
+          89,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 2,
+      "pixels": [
+        [
+          92,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 3,
+      "pixels": [
+        [
+          95,
+          340
+        ],
+        [
+          96,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 4,
+      "pixels": [
+        [
+          99,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 5,
+      "pixels": [
+        [
+          102,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 6,
+      "pixels": [
+        [
+          105,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 7,
+      "pixels": [
+        [
+          108,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 8,
+      "pixels": [
+        [
+          111,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 9,
+      "pixels": [
+        [
+          114,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 10,
+      "pixels": [
+        [
+          117,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 11,
+      "pixels": [
+        [
+          120,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 12,
+      "pixels": [
+        [
+          123,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 13,
+      "pixels": [
+        [
+          126,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 14,
+      "pixels": [
+        [
+          129,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 15,
+      "pixels": [
+        [
+          132,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 16,
+      "pixels": [
+        [
+          135,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 17,
+      "pixels": [
+        [
+          138,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 18,
+      "pixels": [
+        [
+          141,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 19,
+      "pixels": [
+        [
+          144,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 20,
+      "pixels": [
+        [
+          147,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 21,
+      "pixels": [
+        [
+          150,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 22,
+      "pixels": [
+        [
+          153,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 23,
+      "pixels": [
+        [
+          157,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 24,
+      "pixels": [
+        [
+          160,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 25,
+      "pixels": [
+        [
+          163,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 26,
+      "pixels": [
+        [
+          166,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 27,
+      "pixels": [
+        [
+          169,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 28,
+      "pixels": [
+        [
+          172,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 29,
+      "pixels": [
+        [
+          175,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 30,
+      "pixels": [
+        [
+          178,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 31,
+      "pixels": [
+        [
+          181,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 32,
+      "pixels": [
+        [
+          184,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 33,
+      "pixels": [
+        [
+          187,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 34,
+      "pixels": [
+        [
+          190,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 35,
+      "pixels": [
+        [
+          193,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 36,
+      "pixels": [
+        [
+          196,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 37,
+      "pixels": [
+        [
+          199,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 38,
+      "pixels": [
+        [
+          202,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 39,
+      "pixels": [
+        [
+          205,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 40,
+      "pixels": [
+        [
+          208,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 41,
+      "pixels": [
+        [
+          211,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 42,
+      "pixels": [
+        [
+          215,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 43,
+      "pixels": [
+        [
+          218,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 44,
+      "pixels": [
+        [
+          221,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 45,
+      "pixels": [
+        [
+          224,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 46,
+      "pixels": [
+        [
+          227,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 47,
+      "pixels": [
+        [
+          230,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 48,
+      "pixels": [
+        [
+          233,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 49,
+      "pixels": [
+        [
+          236,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 50,
+      "pixels": [
+        [
+          239,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 51,
+      "pixels": [
+        [
+          242,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 52,
+      "pixels": [
+        [
+          245,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 53,
+      "pixels": [
+        [
+          248,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 54,
+      "pixels": [
+        [
+          251,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 55,
+      "pixels": [
+        [
+          254,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 56,
+      "pixels": [
+        [
+          257,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 57,
+      "pixels": [
+        [
+          260,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 58,
+      "pixels": [
+        [
+          263,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 59,
+      "pixels": [
+        [
+          266,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 60,
+      "pixels": [
+        [
+          269,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 61,
+      "pixels": [
+        [
+          272,
+          340
+        ],
+        [
+          273,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 62,
+      "pixels": [
+        [
+          276,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 63,
+      "pixels": [
+        [
+          279,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 64,
+      "pixels": [
+        [
+          282,
+          340
+        ]
+      ]
+    },
+    {
+      "view": 65,
+      "pixels": [
+        [
+          285,
+          340
+        ]
+      ]
+    }
+  ],
+  "inputSHA256": {
+    "C:\\Users\\nevi\\workspace\\Light field rendering\\Falcor\\data\\light_field\\psf_point_aligned\\settings.json": "ad4b6bbd956e94ae88c2dafc6d27e4a83e358257dd7e8e9d3aca6076d11cf182",
+    "C:\\Users\\nevi\\workspace\\Light field rendering\\Falcor\\data\\light_field\\psf_point_aligned\\point_source.pyscene": "d2975be16bc377ff0813676e3338c677a9ebe7d0b9c5b68514a7fd2e36df7b82",
+    "C:\\Users\\nevi\\workspace\\Light field rendering\\Falcor\\data\\light_field\\psf_point_aligned\\calibration.json": "4257a69c021f0262c2c6ed882541702fc2ada10596473ca509c786701ecf9911",
+    "C:\\Users\\nevi\\workspace\\Light field rendering\\Falcor\\tests\\light_field\\validate_psf_point_aligned_mesh.py": "19fa4182865bd55cff4aafb6e9ab13e548bd091e824f0c5c74ffb5b386cd481e"
+  }
+}

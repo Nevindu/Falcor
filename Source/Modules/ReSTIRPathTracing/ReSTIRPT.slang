@@ -43,6 +43,12 @@ import Rendering.Lights.LightHelpers;
 import Scene.Material.MaterialData;
 import Scene.Material.MaterialTypes;
 import PathReservoir;
+#if USE_LIGHT_FIELD
+import LightFieldTypes;
+import LFGeometry;
+import LFStatistics;
+import LFCompatibility;
+#endif
 import Scene.Scene;
 import Scene.ShadingData;
 import Utils.Debug.PixelDebug;
@@ -214,12 +220,66 @@ struct ReSTIRPT
     static const uint kShiftMapping = RESTIRPT_SHIFT_MAPPING;
     static const bool kUseReservoirCompression = USE_RESERVOIR_COMPRESSION;
     static const bool kUseAreaReservoirs = USE_AREA_RESERVOIRS;
+    // LF point measurements also include camera-visible emission/background.
+    // Display filtering and primary-emission participation are independent.
+    // Keep this preprocessor-selected: Slang 2025.13 crashes compiling the
+    // full RT entry point when this member uses a constant logical-OR.
+#if USE_LIGHT_FIELD
+    static const bool kUseCameraReservoirs = true;
+#else
+    static const bool kUseCameraReservoirs = USE_AREA_RESERVOIRS;
+#endif
     static const bool kTemporalUpdateForDynamicScene = TEMPORAL_UPDATE_FOR_DYNAMIC_SCENE;
     static const uint kNumSpatialNeighbors = NUM_SPATIAL_NEIGHBORS;
     static const uint kRetraceScheduleType = RETRACE_SCHEDULE_TYPE;
     static const uint kMaximumRcLength = 255;
     static const bool kUsePrevFrameSceneData = USE_PREV_FRAME_SCENE_DATA;
     RWStructuredBuffer<PathReservoir> pathReservoirs;
+#if USE_LIGHT_FIELD
+    StructuredBuffer<LFGroup> lfGroups;
+    StructuredBuffer<uint> lfTargetGroups;
+    StructuredBuffer<uint> lfAnchors;
+    uint lfGroupCount;
+    bool lfCompactAnchorDispatch;
+    RWByteAddressBuffer lfStatistics;
+    RWStructuredBuffer<float4> lfDiagnostics;
+    RWStructuredBuffer<float4> lfEPIPrimaryGuide;
+    bool lfCaptureEPIPrimaryGuide;
+    RWStructuredBuffer<LFCompatibilityHit> lfPrimaryGeometry;
+    RWStructuredBuffer<float4> lfGeometryGate;
+#if LF_CAPTURE_SELECTED_NEIGHBORS
+    RWStructuredBuffer<uint> lfSelectedNeighbors;
+#endif
+    bool lfCapturePrimaryGeometry;
+#if LF_QUILT_MOTION_VECTORS
+    RWTexture2D<float2> lfQuiltMotionVectors;
+#endif
+#if LF_CACHE_POINT_PRIMARY_HITS
+    // Written once per target by initial tracing, then read-only for reuse.
+    RWStructuredBuffer<PackedHitInfo> lfPointPrimaryHits;
+#endif
+#if LF_TEMPORAL_PRIMARY_CACHE
+    StructuredBuffer<PackedHitInfo> lfPreviousPointPrimaryHits;
+    RWStructuredBuffer<float> lfPrimaryHitDistances;
+#endif
+    uint lfPrimaryHitIndex(uint physicalTarget)
+    {
+#if LF_ANCHOR_RGB_SHIFT
+        // Final expansion visits non-anchors: their hits must never alias anchors.
+        return physicalTarget;
+#else
+        return lfStorageIndex(physicalTarget);
+#endif
+    }
+    uint lfStorageIndex(uint physicalTarget)
+    {
+#if LF_ANCHOR_RGB_REUSE
+        return lfTargetGroups[physicalTarget];
+#else
+        return physicalTarget;
+#endif
+    }
+#endif
 
     float computePrimaryRayFootprint(float3 faceN, float3 rayOrg, float3 rayDir, float3 hitPos)
     {
@@ -257,6 +317,9 @@ struct ReSTIRPT
         if (isPrimaryHit) path.restirPTData.primaryRayFootprint = computePrimaryRayFootprint(sd.faceN, path.origin, path.dir, sd.posW);
         float distanceToPrevVertex = length(sd.posW - path.origin);
         data.geometryFactor = abs(dot(sd.faceN, sd.V)) / (distanceToPrevVertex * distanceToPrevVertex);
+#if USE_LIGHT_FIELD
+        data.geometryFactor = lfGeometryFactor(path.origin, sd.posW, sd.faceN);
+#endif
         data.lastScatterPdf = path.restirPTData.lastScatterPdf;
         data.inverseGeometryFactor = distanceToPrevVertex * distanceToPrevVertex / abs(dot(path.normal, sd.V));
         data.rayFootprint = 1.f / (data.geometryFactor * path.pdf);
@@ -316,6 +379,9 @@ struct ReSTIRPT
             else
             {
                 path.restirPTData.pathRis.reconnectionWi = ls.origin + ls.dir * ls.distance; // store position
+#if USE_LIGHT_FIELD
+                path.restirPTData.pathRis.reconnectionWi = sd.posW + ls.dir * ls.distance;
+#endif
                 if (isPunctualLight || kUseLightTileRIS)
                 {
                     path.restirPTData.pathRis.reconnectionIncidentRadiance /= ls.geometryTerm; // ls.geometry term is 1/d^2
@@ -344,10 +410,25 @@ struct ReSTIRPT
             neeTriangleHit.barycentrics = ls.barycentrics;
             HitInfo neeHitInfo = HitInfo(neeTriangleHit);
             path.restirPTData.pathRis.reconnectionHit = neeHitInfo;
+#if USE_LIGHT_FIELD
+            // Reconstruct from the serialized barycentrics, exactly as shifting
+            // does. The sampler's original third barycentric can round differently.
+            EmissiveTriangle light = gScene.lightCollection.getTriangle(ls.triangleId);
+            ls.geometryTerm = lfGeometryFactor(sd.posW, light.getPosition(neeTriangleHit.getBarycentricWeights()), light.normal);
+#endif
             path.restirPTData.pathRis.reconnectionJacobian *= ls.geometryTerm;
             path.restirPTData.pathRis.lightPdf *= ls.geometryTerm; // stored in area measure
         }
 #endif        
+    }
+
+    uint initialTargetChannel(PathState path)
+    {
+#if USE_LIGHT_FIELD
+        return PathRISState::initialTargetChannel(path.lfSample.targetID);
+#else
+        return 3u;
+#endif
     }
 
     void HandleNEECase( inout PathState path, ShadingData sd, LightSample ls, float uNEERIS, float scatterPdf, float pdfWarpFactor, uint neeSeed, PathSegmentData ps,
@@ -370,7 +451,7 @@ struct ReSTIRPT
                     && ps.lastVertexState.isLastVertexRough());
 
         bool selected = path.restirPTData.pathRis.addNEECandidate( uNEERIS, path.restirPTData.pathRcInfo, canConnect, path.getVertexIndex() - 1,
-            path.thp * Lr / pdfWarpFactor, ls.dir, Le, Lr, path.restirPTData.sourcePdf * pdfWarpFactor, ls.pdf, ls.lightType );
+            path.thp * Lr / pdfWarpFactor, ls.dir, Le, Lr, path.restirPTData.sourcePdf * pdfWarpFactor, ls.pdf, ls.lightType, initialTargetChannel(path) );
 
         bool shouldOverwrite = selected && canConnect;
 
@@ -398,6 +479,13 @@ struct ReSTIRPT
             totalSamples = sampleCountTex[pixel];
         }
 
+#if USE_LIGHT_FIELD
+        PathReservoir previous = {};
+        if (path.getSampleIdx() != totalSamples - 1) previous = pathReservoirs[reservoirIdx];
+        pathReservoirs[reservoirIdx] = PathReservoir::accumulateLFTree(previous, path.restirPTData.pathRis,
+            path.restirPTData.pathRcInfo.initRandomSeed, path.lfSample, path.getSampleIdx(), totalSamples, path.sg);
+        lfCountWave(lfStatistics, 0, 1); // Counts actual fresh trees, not canonical reservoirs.
+#else
         SampleGenerator sgForFilmLens = SampleGenerator(pixel, frameSeed * sgCount()); // all samples must use the same uv
 
         PathReservoir pathReservoir;
@@ -423,6 +511,22 @@ struct ReSTIRPT
             pathReservoir.M = 1;
         }
         pathReservoirs[reservoirIdx] = pathReservoir;
+#endif
+    }
+
+    bool resamplePrimaryEmission()
+    {
+#if USE_LIGHT_FIELD
+        // Singleton LF targets can retain primary emission/environment directly.
+        // Keep these zero-scattering paths out of the indirect-only reservoir.
+#if LF_SEPARATE_PRIMARY_EMISSION
+        return false;
+#else
+        return kUseCameraReservoirs && sampleDI;
+#endif
+#else
+        return kUseCameraReservoirs;
+#endif
     }
 
     void HandleBSDFCase( inout PathState path, float uBRDFRIS, PathSegmentData ps, float lightPdf,
@@ -431,15 +535,15 @@ struct ReSTIRPT
         bool lightHitHandledByReSTIRPT = path.getVertexIndex() > (sampleDI ? 1 : 2);
         const bool isPrimaryHit = path.getVertexIndex() == 1;
 
-        if (kUseAreaReservoirs && isPrimaryHit)
+        if (resamplePrimaryEmission() && isPrimaryHit)
         {
-            path.restirPTData.pathRis.addPrimaryVisibleEmitterCandidate(uBRDFRIS, attenuatedEmission, path.restirPTData.sourcePdf);
+            path.restirPTData.pathRis.addPrimaryVisibleEmitterCandidate(uBRDFRIS, attenuatedEmission, path.restirPTData.sourcePdf, initialTargetChannel(path));
         }
 
         if (lightHitHandledByReSTIRPT)
         {
             bool selected = path.restirPTData.pathRis.addBSDFHitCandidate( uBRDFRIS, path.restirPTData.pathRcInfo, (path.getVertexIndex() - 1) - 1, attenuatedEmission,
-                path.dir, emission, misWeight * emission, path.restirPTData.sourcePdf, lightPdf, (uint)LightType::Emissive );
+                path.dir, emission, misWeight * emission, path.restirPTData.sourcePdf, lightPdf, (uint)LightType::Emissive, initialTargetChannel(path) );
 
             // daqi: if current vertex has path.length >= 2, then it can be used as a rcVertex
             if (selected && (kShiftMapping == (uint)ReSTIRPT::ShiftMapping::Hybrid || path.getVertexIndex() == 2)
@@ -461,7 +565,7 @@ struct ReSTIRPT
             }
         }
 
-        path.restirPTData.pathL0 += (!lightHitHandledByReSTIRPT && !(kUseAreaReservoirs && isPrimaryHit)) ? attenuatedEmission : 0.f;
+        path.restirPTData.pathL0 += (!lightHitHandledByReSTIRPT && !(resamplePrimaryEmission() && isPrimaryHit)) ? attenuatedEmission : 0.f;
     }
 
     void HandleBSDFCaseHitEnv(inout PathState path, float uBRDFRIS, float lightPdf, float3 emitterRadiance, float3 Le)
@@ -469,11 +573,11 @@ struct ReSTIRPT
         bool lightHitHandledByReSTIRPT = path.getVertexIndex() > (sampleDI ? 1 : 2);
         bool isPrimaryHit = path.getVertexIndex() == 1;
 
-        path.restirPTData.pathL0 += (!lightHitHandledByReSTIRPT && !(kUseAreaReservoirs && isPrimaryHit)) ? path.thp * emitterRadiance : 0.f;
+        path.restirPTData.pathL0 += (!lightHitHandledByReSTIRPT && !(resamplePrimaryEmission() && isPrimaryHit)) ? path.thp * emitterRadiance : 0.f;
 
-        if (kUseAreaReservoirs && isPrimaryHit)
+        if (resamplePrimaryEmission() && isPrimaryHit)
         {
-            path.restirPTData.pathRis.addPrimaryVisibleEmitterCandidate(uBRDFRIS, emitterRadiance, path.restirPTData.sourcePdf);
+            path.restirPTData.pathRis.addPrimaryVisibleEmitterCandidate(uBRDFRIS, emitterRadiance, path.restirPTData.sourcePdf, initialTargetChannel(path));
         }
 
         if (lightHitHandledByReSTIRPT)
@@ -482,7 +586,7 @@ struct ReSTIRPT
             lastVertexState.Init( path.isDelta(), path.isTransmission(), path.getSampledBSDFComponent(), path.supportBSDFIndexing(), path.isRough(), true );
 
             bool selected = path.restirPTData.pathRis.addBSDFHitCandidate( uBRDFRIS, path.restirPTData.pathRcInfo, (path.getVertexIndex() - 1) - 1,
-                path.thp * emitterRadiance, path.dir, Le, emitterRadiance, path.restirPTData.sourcePdf, lightPdf, (uint)LightType::EnvMap );
+                path.thp * emitterRadiance, path.dir, Le, emitterRadiance, path.restirPTData.sourcePdf, lightPdf, (uint)LightType::EnvMap, initialTargetChannel(path) );
 
             if (selected && (kShiftMapping == (uint)ReSTIRPT::ShiftMapping::Hybrid || path.getVertexIndex() == 2)
                     && path.restirPTData.pathRcInfo.pathFlags.rcVertexLength() == kMaximumRcLength)

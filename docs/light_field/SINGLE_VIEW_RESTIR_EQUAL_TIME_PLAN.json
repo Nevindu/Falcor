@@ -1,0 +1,249 @@
+{
+  "schema": "single-view-restir-equal-time-design-v1",
+  "status": "completed-with-timing-and-reference-limitations",
+  "rendererReady": true,
+  "date": "2026-10-12",
+  "protocol": "SINGLE_VIEW_RESTIR_EQUAL_TIME_PROTOCOL.md",
+  "interpretation": "Offline GRIS-style fresh estimates; not a named High preset",
+  "scene": "media/test_scenes/cornell_box.pyscene",
+  "dimensions": [
+    1440,
+    2560
+  ],
+  "measurement": "Full RGB at pixel-centre pinhole rays",
+  "camera": {
+    "position": [
+      0,
+      0.28,
+      1.2
+    ],
+    "target": [
+      0,
+      0.28,
+      0
+    ],
+    "up": [
+      0,
+      1,
+      0
+    ],
+    "focalLength": 35,
+    "frameHeight": 24,
+    "aspectRatio": 0.5625,
+    "apertureRadius": 0
+  },
+  "vbufferOptions": {
+    "samplePattern": "Center",
+    "sampleCount": 1,
+    "useAlphaTest": true
+  },
+  "commonPathTracerOptions": {
+    "tracePassMode": "MinimalPayload",
+    "useSER": false,
+    "maxSurfaceBounces": 3,
+    "maxDiffuseBounces": 3,
+    "maxSpecularBounces": 3,
+    "maxTransmissionBounces": 3,
+    "sampleGenerator": 0,
+    "useBSDFSampling": true,
+    "useRussianRoulette": true,
+    "useNEE": true,
+    "useMIS": true,
+    "misHeuristic": "Balance",
+    "misPowerExponent": 2.0,
+    "emissiveSampler": "Power",
+    "useRTXDI": false,
+    "useAlphaTest": true,
+    "adjustShadingNormals": false,
+    "maxNestedMaterials": 2,
+    "useLightsInDielectricVolumes": false,
+    "disableCaustics": false,
+    "specularRoughnessThreshold": 0.25,
+    "primaryLodMode": "Mip0",
+    "lodBias": 0,
+    "colorFormat": "RGBA32F",
+    "lightFieldOptions": {
+      "representation": "Disabled"
+    }
+  },
+  "reSTIRPathTracingOptions": {
+    "sampleDI": true,
+    "useAreaReservoirs": false,
+    "useTemporalResampling": false,
+    "useSpatialResampling": true,
+    "spatialIterations": 3,
+    "spatialNeighborCount": 6,
+    "spatialGatherRadius": 8,
+    "usePairedNeighbors": false,
+    "shiftMapping": "Hybrid",
+    "shiftMappingSettings": {
+      "localStrategyType": 3,
+      "specularRoughnessThreshold": 0.2,
+      "nearFieldDistanceThreshold": 0.02,
+      "specularRoughnessSigma": 0,
+      "nearFieldDistanceSigma": 0.2,
+      "additionalShadowRayOffset": false
+    },
+    "useDoFReconnectionShift": false,
+    "useDoFReconnectionForTemporalReuse": false,
+    "deriveDoFReconnectionShiftProbabilityFromCoC": false,
+    "useDecoupledShading": false
+  },
+  "nonSerializedDefaultsToAudit": {
+    "reservoirCountPerPixel": 1,
+    "retraceScheduleType": "Compact",
+    "useReservoirCompression": false
+  },
+  "arms": [
+    {
+      "name": "ReSTIR-1",
+      "useReSTIRPT": true,
+      "samplesPerPixel": 1,
+      "initialReservoirsPerPixel": 1
+    },
+    {
+      "name": "PT-for-1",
+      "useReSTIRPT": false,
+      "samplesPerPixel": null,
+      "budgetFrom": "ReSTIR-1"
+    },
+    {
+      "name": "ReSTIR-32",
+      "useReSTIRPT": true,
+      "samplesPerPixel": 32,
+      "initialReservoirsPerPixel": 1
+    },
+    {
+      "name": "PT-for-32",
+      "useReSTIRPT": false,
+      "samplesPerPixel": null,
+      "budgetFrom": "ReSTIR-32"
+    }
+  ],
+  "accumulationForEstimates": false,
+  "denoising": false,
+  "toneMapping": false,
+  "qualitySeeds": [
+    100000,
+    204729,
+    309458,
+    414187,
+    518916,
+    623645,
+    728374,
+    833103
+  ],
+  "reference": {
+    "source": "New conventional single-view PT",
+    "reuseExistingLFReference": false,
+    "initialTotalSPP": 4096,
+    "independentHalves": 2,
+    "framesPerHalf": 128,
+    "sppPerFrame": 16,
+    "seedStartByHalf": [
+      40000000,
+      80000000
+    ],
+    "seedStride": 1,
+    "reduction": "CPU float64",
+    "extensionsTotalSPP": [
+      8192,
+      16384
+    ],
+    "combinedReferenceRmsNoiseEstimate": "RMSE(halfA-halfB)/2",
+    "maxNoiseFractionOfSmallestMeasuredRmsError": 0.05,
+    "mapeOrderingMustAgreeAcrossHalves": true
+  },
+  "timing": {
+    "api": "D3D12",
+    "build": "Release",
+    "headless": true,
+    "concurrentRendererProcesses": 1,
+    "warmupFrames": 24,
+    "measuredFramesPerProcess": 16,
+    "processesPerSetting": 3,
+    "statistic": "median of process medians",
+    "scope": "renderFrame plus device.wait, full VBufferRT and PathTracer graph",
+    "seedAssignmentTimed": false,
+    "optionalProfilerEnabled": false,
+    "captureTimed": false,
+    "maxProcessMedianCV": 0.05,
+    "maxCalibrationToVerificationDrift": 0.05,
+    "ptInitialSearchRange": [
+      1,
+      128
+    ],
+    "ptRangeRequiresSupportWork": false,
+    "match": "largest stable measured integer n with t_PT(n) <= t_ReSTIR < t_PT(n+1)",
+    "preQualityRotatingRepeatsPerTreeArm": 3,
+    "postQualityRotatingRepeatsPerTreeArm": 3,
+    "maxPreQualityBoundaryAttempts": 3,
+    "reuseHistoricalLFTimings": false,
+    "preconditioningSeconds": 2.0,
+    "revision": 2
+  },
+  "metrics": {
+    "channels": "all RGB components; alpha excluded",
+    "epsilon": "max(0.01 * mean(reference RGB), 1e-20)",
+    "errorMetrics": [
+      "RMSE",
+      "relRMSE",
+      "MAPE"
+    ],
+    "mapeStoredAs": "ratio",
+    "timeError": "t_ms * mean(per_seed_error^2)",
+    "pairedConfidenceInterval": "mean(ReSTIR-PT) +/- 2.364624251 * sampleSD(ReSTIR-PT)/sqrt(8)"
+  },
+  "outputRoot": "build/single-view-restir-equal-time",
+  "outputDrive": "C:",
+  "minimumFreeSpace": "frozen runtime bytes plus 8 GiB",
+  "requiredBeforeRun": [
+    "Dedicated single-view controller, VBufferRT worker and effective-settings audit",
+    "Campaign acceptance: tree merge/normalisation/replay counters, small-scene ensemble checks and neighbour diagnostics",
+    "Fresh full-RGB split reference and convergence checks",
+    "Frozen source/runtime/scene/settings provenance and free-space check"
+  ],
+  "benchmarkHarnessReady": true,
+  "rendererPrerequisites": {
+    "status": "implemented-and-validated",
+    "fixedReSTIRTreeLimit": 32,
+    "fixedPTSampleLimit": 128,
+    "adaptiveSampleLimit": 16,
+    "highSppColorStorage": "Serial per-pixel RGBA32F accumulation for color-only fixed PT above 16 SPP",
+    "pairedResources": "Lazy, paired-only, refreshed on live count/radius changes",
+    "seedHandoff": "Current seed assigned before ReSTIR beginFrame",
+    "validationRoot": "build/single-view-restir-support/20261012",
+    "validationSummary": {
+      "smallImageCaptures": 29,
+      "nativeCaptures": 2,
+      "api": "D3D12",
+      "build": "Release",
+      "benchmarkRun": false
+    }
+  },
+  "campaignRoot": "build/single-view-restir-equal-time/20261012-cornell",
+  "campaignValidation": {
+    "status": "passed",
+    "path": "build/single-view-restir-equal-time/20261012-cornell/validation.json",
+    "gpuDiagnostics": "build/single-view-restir-equal-time/20261012-cornell/diagnostics/results.json"
+  },
+  "results": "build\\single-view-restir-equal-time\\20261012-cornell\\results.json",
+  "report": "build\\single-view-restir-equal-time\\20261012-cornell\\REPORT.md",
+  "finalReferenceSPP": 16384,
+  "referenceNoiseGatePassed": false,
+  "referenceNoiseFractions": {
+    "RMSE": 0.06477941714531074,
+    "relRMSE": 0.0647760536999994
+  },
+  "actualMatches": {
+    "1": {
+      "nominalPTSPP": 21,
+      "boundarySensitivitySPP": 22,
+      "status": "unresolved-integer-boundary"
+    },
+    "32": {
+      "ptSPP": 69,
+      "status": "accepted"
+    }
+  }
+}

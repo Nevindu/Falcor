@@ -51,6 +51,22 @@ float evalNdfGGX(float alpha, float cosTheta)
     return a2 / (d * d * M_PI);
 }
 
+/** Vector form preserves the small tangent component at sharp glossy peaks.
+    The scalar 1-cos^2 form loses enough precision to disagree between sampled
+    and reconnected directions in LF identity/inverse transport tests.
+*/
+[Differentiable]
+float evalNdfGGX(float alpha, float3 h)
+{
+#if USE_LIGHT_FIELD
+    float a2 = alpha * alpha;
+    float d = h.x * h.x + h.y * h.y + a2 * h.z * h.z;
+    return a2 / (d * d * M_PI);
+#else
+    return evalNdfGGX(alpha, h.z);
+#endif
+}
+
 /** Evaluates the PDF for sampling the GGX normal distribution function using Walter et al. 2007's method.
     See https://www.cs.cornell.edu/~srm/publications/EGSR07-btdf.pdf
 
@@ -97,7 +113,7 @@ float3 sampleGGX_NDF(float alpha, float2 u, out float pdf)
 float evalPdfGGX_VNDF(float alpha, float3 wi, float3 h)
 {
     float G1 = evalG1GGX(alpha * alpha, wi.z);
-    float D = evalNdfGGX(alpha, h.z);
+    float D = evalNdfGGX(alpha, h);
     return G1 * D * max(0.f, dot(wi, h)) / wi.z;
 }
 

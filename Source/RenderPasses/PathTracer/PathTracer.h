@@ -40,6 +40,7 @@
 #include "Rendering/RTXDI/RTXDI.h"
 #include "ReSTIRPathTracing/ReSTIRPathTracing.h"
 #include "LightTileResampling/LightTileResampling.h"
+#include "ReSTIRPathTracing/LightField.h"
 
 #include "Params.slang"
 #include "PathState.slang"
@@ -83,6 +84,7 @@ public:
     PixelStats& getPixelStats() { return *mpPixelStats; }
 
     void reset();
+    void setNominalEPIBand(float viewRadius, uint32_t rowRadius, float residualRadius);
 
     static void registerBindings(pybind11::module& m);
 
@@ -124,6 +126,8 @@ private:
 
     void parseProperties(const Properties& props);
     void validateOptions();
+    uint32_t getMaxFixedSamplesPerPixel() const;
+    bool useSerialSampleAccumulation() const;
     void resetPrograms();
     void updatePrograms();
     void setFrameDim(const uint2 frameDim);
@@ -144,6 +148,11 @@ private:
     void tracePass(RenderContext* pRenderContext, const RenderData& renderData, TracePass& tracePass);
     void resolveReSTIRPTPass(RenderContext* pRenderContext, const RenderData& renderData);
     void resolvePass(RenderContext* pRenderContext, const RenderData& renderData);
+
+    LightField mLightField;
+    bool mLFWasSceneAnimated = false;
+    ref<Buffer> mpLFTargetColor;
+    ref<ComputePass> mpResolveLightField;
 
     /** Static configuration. Changing any of these options require shader recompilation.
      */
@@ -202,6 +211,7 @@ private:
     mutable LightBVHSampler::Options mLightBVHOptions; ///< Current options for the light BVH sampler.
     RTXDI::Options mRTXDIOptions;                      ///< Current options for the RTXDI sampler.
     ReSTIRPathTracing::Options mReSTIRPathTracingOptions; ///< Current options for the ReSTIR PT sampler.
+    bool mDecoupledShadingExplicit = false; ///< Otherwise default to decoupled RGB shading for quilts only.
 
     bool mEnabled = true; ///< Switch to enable/disable the path tracer. When disabled the pass outputs are cleared.
     RenderPassHelpers::IOSize mOutputSizeSelection = RenderPassHelpers::IOSize::Default; ///< Selected output size.
@@ -243,6 +253,7 @@ private:
     ref<ComputePass> mpResolveReSTIRPTPass; ///< ReSTIR PT resolve pass.
     ref<ComputePass> mpReflectTypes;        ///< Helper for reflecting structured buffer types.
 
+    std::unique_ptr<TracePass> mpTraceLFDIPass;              ///< Non-anchor direct lighting, no reservoir writes.
     std::unique_ptr<TracePass> mpTracePass;                  ///< Main trace pass.
     std::unique_ptr<TracePass> mpTraceDeltaReflectionPass;   ///< Delta reflection trace pass (for NRD).
     std::unique_ptr<TracePass> mpTraceDeltaTransmissionPass; ///< Delta transmission trace pass (for NRD).

@@ -57,7 +57,8 @@ struct VisibilityQuery : IVisibilityQueryDynamic
 };
 
 float3 TraceReplayedPath(HitInfo dstPrimaryHit, ShadingData dstPrimarySd,
-                         ReSTIRPathFlags pathFlags, uint initRandomSeed, inout HitInfo rcPrevHit, inout float3 rcPrevHitWo, inout float rcFootprintFactor, bool isPrevFrame)
+                         ReSTIRPathFlags pathFlags, uint initRandomSeed, inout HitInfo rcPrevHit, inout float3 rcPrevHitWo, inout float rcFootprintFactor, bool isPrevFrame,
+                         float3 explicitPrimaryOrigin = float3(0), bool useExplicitPrimaryOrigin = false)
 {
     if (!dstPrimaryHit.isValid()) return 0.f;
 
@@ -67,15 +68,12 @@ float3 TraceReplayedPath(HitInfo dstPrimaryHit, ShadingData dstPrimarySd,
     PathState path;
     generatePathForRandomReplay(dstPrimaryHit, dstPrimarySd, path, initRandomSeed, pathFlags);
 
-    path.restirPTData.primaryRayFootprint = gPathTracer.restirpt.computePrimaryRayFootprint( dstPrimarySd.faceN, isPrevFrameForCamera ? gScene.camera.data.prevPosW : gScene.camera.data.posW, dstPrimarySd.V, dstPrimarySd.posW);
+    float3 primaryOrigin = useExplicitPrimaryOrigin ? explicitPrimaryOrigin : (isPrevFrameForCamera ? gScene.camera.data.prevPosW : gScene.camera.data.posW);
+    path.restirPTData.primaryRayFootprint = gPathTracer.restirpt.computePrimaryRayFootprint(dstPrimarySd.faceN, primaryOrigin, dstPrimarySd.V, dstPrimarySd.posW);
 
     const IMaterialInstance mi = gScene.materials.getMaterialInstance(dstPrimarySd, ExplicitLodTextureSampler(0), getMaterialInstanceHints(dstPrimaryHit, true));
 
-    // skipping random numbers and setting the thresholds
-    sampleNext1D(path.sg); // for BSDF RIS
-    sampleNext1D(path.sg); // for NEE RIS
-    gPathTracer.skipLightSampleRandomNumbers(path.sg);
-    if (kUseRussianRoulette) sampleNext1D(path.sg);
+    skipPrimaryReplayRandomNumbers(dstPrimarySd, mi, path);
 
     bool valid = generateScatterRayRandomReplay(dstPrimarySd, mi, path);
 
@@ -137,11 +135,7 @@ float TraceDenoiserReplayPath(
     generatePathForRandomReplay(dstPrimaryHit, dstPrimarySd, path, initRandomSeed, pathFlags);
 
     const IMaterialInstance mi = gScene.materials.getMaterialInstance(dstPrimarySd, ExplicitLodTextureSampler(0), getMaterialInstanceHints(dstPrimaryHit, true));
-    // skipping random numbers and setting the thresholds
-    if (kUseRussianRoulette) sampleNext1D(path.sg);
-    sampleNext1D(path.sg); // for BSDF RIS
-    sampleNext1D(path.sg); // for NEE RIS
-    gPathTracer.skipLightSampleRandomNumbers(path.sg);
+    skipPrimaryReplayRandomNumbers(dstPrimarySd, mi, path);
 
     bool valid = generateScatterRayRandomReplay(dstPrimarySd, mi, path);
 

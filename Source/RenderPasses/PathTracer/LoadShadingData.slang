@@ -31,6 +31,9 @@ import Scene.Material.ShadingUtils;
 import Rendering.Materials.TexLODHelpers;
 import Utils.Math.MathHelpers;
 import Params;
+#if USE_LIGHT_FIELD
+import ReSTIRPathTracing.LFGeometry;
+#endif
 
 /** Compute derivatives at primary triangle hit.
  */
@@ -93,6 +96,9 @@ VertexData loadVertexData(const HitInfo hit, const float3 rayOrigin, const float
         const TriangleHit triangleHit = hit.getTriangleHit();
         StaticVertexData vertices[3];
         v = gScene.getVertexData(triangleHit, vertices);
+#if USE_LIGHT_FIELD
+        v.posW = lfTrianglePosition(triangleHit, vertices, false);
+#endif
         materialID = gScene.getMaterialID(triangleHit.instanceID);
     }
 #endif

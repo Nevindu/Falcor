@@ -1,0 +1,45 @@
+import os
+kind = os.environ.get('LF_SCENE_KIND', 'transport')
+if kind == 'emitter':
+    light = StandardMaterial('UnitGreenEmitter')
+    light.baseColor = float4(0, 0, 0, 1)
+    light.specularParams = float4(0)
+    light.emissiveColor = float3(0, 1, 0)
+    sceneBuilder.addMeshInstance(sceneBuilder.addNode('Emitter', Transform(scaling=float3(100, 1, 100))),
+        sceneBuilder.addTriangleMesh(TriangleMesh.createQuad(), light))
+    camera = Camera()
+    camera.position = float3(0, 2, 0)
+    camera.target = float3(0, 0, 0)
+    camera.up = float3(0, 0, -1)
+else:
+    matte = StandardMaterial('Matte')
+    matte.baseColor = float4(.6, .4, .2, 1)
+    matte.roughness = .8
+    glossy = StandardMaterial('Glossy')
+    glossy.baseColor = float4(.8, .8, .8, 1)
+    glossy.metallic = 1.
+    glossy.roughness = .2
+    glass = StandardMaterial('Glass')
+    glass.specularTransmission = 1.
+    glass.indexOfRefraction = 1.5
+    glass.roughness = .1
+    sceneBuilder.addMeshInstance(sceneBuilder.addNode('Floor', Transform(scaling=float3(8, 1, 8))),
+        sceneBuilder.addTriangleMesh(TriangleMesh.createQuad(), matte))
+    for name, x, material in [('GlossyBox', -.65, glossy), ('GlassBox', .65, glass)]:
+        # Keep the bottom faces distinct from the floor. Coplanar glass/floor
+        # intersections have an ambiguous material and traversal tie ordering.
+        sceneBuilder.addMeshInstance(sceneBuilder.addNode(name, Transform(scaling=float3(.8), translation=float3(x, .42, 0))),
+            sceneBuilder.addTriangleMesh(TriangleMesh.createCube(), material))
+    if kind == 'analytic':
+        light = PointLight()
+        light.position = float3(0, 3, 2)
+        light.intensity = float3(15)
+        sceneBuilder.addLight(light)
+    else:
+        sceneBuilder.envMap = EnvMap('test_scenes/envmaps/20050806-03_hd.hdr')
+    camera = Camera()
+    camera.position = float3(0, 1.3, 3)
+    camera.target = float3(0, .4, 0)
+    camera.up = float3(0, 1, 0)
+camera.focalLength = 35
+sceneBuilder.addCamera(camera)

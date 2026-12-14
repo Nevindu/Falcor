@@ -53,6 +53,46 @@ target_sources(FalcorTest PRIVATE
     Tests/Platform/OSTests.cpp
 
     Tests/Rendering/Materials/BSDFIntegratorTests.cpp
+    Tests/Rendering/LightFieldTests.cpp
+    Tests/Rendering/LFTemporalLookupTests.cpp
+    Tests/Rendering/LFTemporalLookupTests.cs.slang
+    Tests/Rendering/LFTemporalLatticeTests.cpp
+    Tests/Rendering/LFTemporalLatticeTests.cs.slang
+    Tests/Rendering/LFTemporalMotionTests.cpp
+    Tests/Rendering/LFTemporalMotionTests.cs.slang
+    Tests/Rendering/LightFieldTests.cs.slang
+    Tests/Rendering/LFEstimatorTests.cs.slang
+    Tests/Rendering/LFNeighborDrawTests.cs.slang
+    Tests/Rendering/LFEPITests.cpp
+    Tests/Rendering/LFEPITests.cs.slang
+    Tests/Rendering/LFEPIDirectTests.cpp
+    Tests/Rendering/LFEPIDirectTests.cs.slang
+    Tests/Rendering/LFEPINominalTests.cpp
+    Tests/Rendering/LFCGNSTests.cpp
+    Tests/Rendering/LFCGNSTests.cs.slang
+    Tests/Rendering/LFEPINominalTests.cs.slang
+    Tests/Rendering/LFEPISelectionTests.cs.slang
+    Tests/Rendering/LFEPICompatibilityTests.cs.slang
+    Tests/Rendering/LFEPIFixedSlotTests.cs.slang
+    Tests/Rendering/LFEPIStratifiedTests.cs.slang
+    Tests/Rendering/LFReverseEPIReplay.cpp
+    Tests/Rendering/LFReverseEPIReplay.cs.slang
+    Tests/Rendering/LFReverseEPIProfile.cpp
+    Tests/Rendering/LFReverseEPIProfile.cs.slang
+    Tests/Rendering/LFUniformSelectionTests.cs.slang
+    Tests/Rendering/LFRandomDiskTests.cs.slang
+    Tests/Rendering/LFQuiltDiskTests.cpp
+    Tests/Rendering/LFSameViewTableTests.cpp
+    Tests/Rendering/LFSameViewTableTests.cs.slang
+    Tests/Rendering/LFSameViewRectTests.cpp
+    Tests/Rendering/LFSameViewRectTests.cs.slang
+    Tests/Rendering/LFQuiltDiskTests.cs.slang
+    Tests/Rendering/LFQuiltMotionTests.cpp
+    Tests/Rendering/LFQuiltMotionTests.cs.slang
+    Tests/Rendering/LFAnalyticNeighborTests.cs.slang
+    Tests/Rendering/LFWeightedRoundTests.cs.slang
+    Tests/Rendering/LFSSATTests.cs.slang
+    Tests/Rendering/LFSSATOptimizedTests.cs.slang
     Tests/Rendering/Materials/RGLAcquisitionTests.cpp
     Tests/Rendering/Materials/MicrofacetTests.cpp
     Tests/Rendering/Materials/MicrofacetTests.cs.slang
@@ -176,7 +216,7 @@ target_sources(FalcorTest PRIVATE
 )
 
 
-target_link_libraries(FalcorTest PRIVATE args)
+target_link_libraries(FalcorTest PRIVATE args ReSTIRPathTracing)
 
 target_copy_shaders(FalcorTest .)
 

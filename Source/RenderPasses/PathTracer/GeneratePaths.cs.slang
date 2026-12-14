@@ -250,6 +250,13 @@ struct PathGenerator
             color = gScene.envMap.eval(dir);
         }
 
+#if SERIAL_SAMPLE_ACCUMULATION
+        // Primary misses bypass the tracing loop. This colour-only specialization
+        // has no per-sample buffer or auxiliary outputs to initialise.
+        outputColor[pixel] = float4(color, 1.f);
+        return;
+#endif
+
         // Write color and denoising guide data for all samples in pixel.
         // For the special case of fixed 1 spp we write the color directly to the output texture.
 #if USE_RESTIRPT

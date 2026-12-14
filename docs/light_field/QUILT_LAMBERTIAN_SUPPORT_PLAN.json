@@ -1,0 +1,204 @@
+{
+  "status": "completed",
+  "date": "2026-10-28",
+  "futureCornellBenchmarkPolicy": "Use Lambertian scattering for future Cornell quilt benchmarks unless explicitly testing other materials. Do not silently reuse the older StandardMaterial Cornell scene or its PT reference.",
+  "questions": [
+    "At six donor slots, does Pure EPI angular reuse improve error over radius-10 same-view spatial reuse?",
+    "With six angular donors held fixed, does increasing the eligible angular support pool improve error?"
+  ],
+  "scene": {
+    "nonEmissiveMaterial": "PBRTDiffuseMaterial on all seven non-light materials, preserving base colors",
+    "emitter": "Same area, position, orientation and emitted radiance; emission-only, with zero reflective and transmissive scattering",
+    "emittedRadiance": [
+      85,
+      60,
+      20
+    ],
+    "preparationRequired": "Validate an emission-only light implementation before running. PBRTDiffuseMaterial does not implement emission, and merely setting StandardMaterial F0 to zero does not remove its grazing-angle Schlick reflection.",
+    "canonicalSceneToPrepare": "data/light_field/cornell_box_lambertian.pyscene",
+    "geometrySource": "build/lf-quilt-inbounds-benchmark/20261028/cornell_box.pyscene",
+    "calibrationSource": "build/lf-quilt-inbounds-benchmark/20261028/calibration.json",
+    "adjacentViewSpacingMeters": 0.018409167,
+    "quiltDimensions": [
+      4092,
+      4092
+    ],
+    "tileDimensions": [
+      372,
+      682
+    ],
+    "viewCount": 66,
+    "preflight": [
+      "Audit loaded material types, Lambertian reflection and zero specular/transmission on every scattering surface; audit zero emitter scattering and unchanged emission.",
+      "Verify camera, geometry, calibration and material hashes; use identical settings for PT and every reuse arm.",
+      "Validate source selection addresses, distinct views, support membership and donor counts in an untimed capture.",
+      "Confirm captured initial target paths and weights match across arms for each paired seed, not just the configured seed numbers.",
+      "Snapshot the executable and shaders; reject mixed runtime provenance."
+    ],
+    "implementation": "Canonical scene is guarded against use with the stock reflective light shader. Launch through benchmark_quilt_lambertian_support.py, whose private audited runtime gives the StandardMaterial emitter zero scattering."
+  },
+  "fixedRenderingSettings": {
+    "representation": "Quilt",
+    "filter": "Point",
+    "shiftMapping": "Hybrid",
+    "reuseSchedule": "Direct",
+    "freshPathsPerPixel": 1,
+    "reuseRounds": 1,
+    "requestedDonorSlots": 6,
+    "temporalReuse": false,
+    "repurposing": false,
+    "maxSurfaceBounces": 6,
+    "maxDiffuseBounces": 6,
+    "russianRoulette": true,
+    "emissiveSampler": "Power",
+    "initialRISTarget": "Luminance",
+    "separatePrimaryEmission": true,
+    "reservoirMIS": "Existing defensive pairwise MIS, unchanged across all arms",
+    "sameSurfaceDonorFiltering": false
+  },
+  "arms": [
+    {
+      "id": "spatial_r10",
+      "selection": "Falcor disk sequence in the target view",
+      "radiusPixels": 10,
+      "donorSlots": 6
+    },
+    {
+      "id": "epi_6",
+      "selection": "Pure EPI",
+      "maxEligibleOtherViews": 6,
+      "maxWindowViewsIncludingTarget": 7,
+      "donorSlots": 6
+    },
+    {
+      "id": "epi_12",
+      "selection": "Pure EPI",
+      "maxEligibleOtherViews": 12,
+      "maxWindowViewsIncludingTarget": 13,
+      "donorSlots": 6
+    },
+    {
+      "id": "epi_32",
+      "selection": "Pure EPI",
+      "maxEligibleOtherViews": 32,
+      "maxWindowViewsIncludingTarget": 33,
+      "donorSlots": 6
+    },
+    {
+      "id": "epi_65",
+      "selection": "Pure EPI",
+      "maxEligibleOtherViews": 65,
+      "maxWindowViewsIncludingTarget": 66,
+      "donorSlots": 6
+    }
+  ],
+  "angularSupport": {
+    "construction": "Find the full in-bounds view interval for the target point, then select the closest centered/clamped contiguous window containing the target and up to N other views. Exclude the target from the donor pool.",
+    "draw": "Uniformly select six distinct donor views without replacement; sample the rounded EPI projection only, with no disk offset or spatial fallback.",
+    "underfilled": "If fewer than six other views exist in the full in-bounds interval, use every available other view. Preserve the existing six-slot null-proposal compensation and report the deficit.",
+    "fairness": "N is at least six in every angular arm, so underfilled targets and unavailable-slot counts must be identical across angular arms. Actual angular distances are measured because clamping changes the span near boundaries.",
+    "interpretation": "N denotes OTHER eligible views, not total views. Larger support supplies a wider choice of donors, not more than six selected donors."
+  },
+  "quality": {
+    "pairedSeeds": [
+      27182819,
+      27287548,
+      27392277,
+      27497006,
+      27601735,
+      27706464,
+      27811193,
+      27915922
+    ],
+    "captures": "Eight independent single-frame captures per arm, 40 total; common fresh-path seeds across arms. Average per-frame errors, not the error of an eight-frame accumulated image.",
+    "primaryMetric": "Mean linear-RGB MSE against the scene-matched PT reference after separating primary emission",
+    "additionalMetrics": [
+      "RMSE",
+      "Per-view MSE",
+      "Relative MSE change versus spatial_r10",
+      "Relative MSE change versus epi_6"
+    ],
+    "primaryRegion": "Whole quilt",
+    "diagnosticRegions": [
+      "Fixed common subset whose 65 other projected pixels are all in bounds and hit the same object/surface plane",
+      "Fixed common subset with all 65 views in bounds but at least one projected pixel on another surface",
+      "Targets with fewer than six eligible other views"
+    ],
+    "cohortPolicy": "Geometry-only masks, identical across all arms, with pixel counts reported. If masks are sampled, label them as sampled diagnostics. Cohorts do not filter donor selection and cannot replace the whole-quilt headline.",
+    "statistics": "Use paired Student-t intervals for the eight per-seed MSE differences (7 degrees of freedom), Bonferroni-adjusted over the eight predeclared whole-quilt comparisons for 95% family coverage under the paired-t assumptions. Report mean MSE ratios as effect sizes and all per-seed values. Diagnostic-cohort intervals are ordinary paired 95% intervals and explicitly exploratory; do not count pixels as independent trials.",
+    "plannedComparisons": [
+      "epi_6/spatial_r10",
+      "epi_12/spatial_r10",
+      "epi_32/spatial_r10",
+      "epi_65/spatial_r10",
+      "epi_12/epi_6",
+      "epi_32/epi_12",
+      "epi_65/epi_32",
+      "epi_65/epi_6"
+    ],
+    "decisionRules": [
+      "Call angular reuse beneficial over spatial only when its adjusted whole-quilt mean MSE-difference interval lies below zero; otherwise describe any diagnostic-subset improvement as exploratory.",
+      "Report the angular-support curve. A broad-versus-narrow improvement does not establish monotonic improvement; inspect the predeclared successive-support comparisons.",
+      "A difference interval spanning zero is inconclusive at this budget, not proof of equality or proof angular reuse cannot help."
+    ]
+  },
+  "reference": {
+    "freshReferenceRequired": true,
+    "reason": "The prior Lambertian control retained a reflective StandardMaterial emitter, so its images/reference are not the new strict scene.",
+    "spp": 4096,
+    "independentBatches": 4,
+    "sppPerBatch": 1024,
+    "accumulation": "Double precision",
+    "noiseCheck": "Form two independent 2048-spp means. Estimate full-reference noise MSE as MSE(halfA-halfB)/4. Require reference-noise RMSE <= 5% of the best method RMSE in the reported regions.",
+    "nearTieCheck": "Check conclusions against both reference halves. Extend the reference if its noise gate fails; label unresolved comparisons inconclusive."
+  },
+  "timing": {
+    "metric": "Synchronized complete-quilt frame latency",
+    "repetitionsPerArm": 3,
+    "preconditioningSeconds": 2,
+    "warmupFrames": 24,
+    "measuredFrames": 16,
+    "order": "Rotate arm order across independently launched repetitions",
+    "disabled": [
+      "Image capture",
+      "Diagnostics",
+      "Profiler",
+      "Statistics readback"
+    ],
+    "report": [
+      "Median milliseconds",
+      "p90 milliseconds",
+      "Variation across repetitions"
+    ],
+    "interpretation": "Primary quality comparison fixes six donor slots and one fresh path per pixel. Report timing alongside error; this is not an equal-wall-time accumulated-image comparison."
+  },
+  "diagnostics": {
+    "pairedSeeds": 2,
+    "timed": false,
+    "capture": [
+      "Eligible pool size",
+      "Selected unique donor count",
+      "Unavailable slots",
+      "Actual absolute view separation",
+      "Positive source and transported weights",
+      "Reverse-target zeros",
+      "Own-path selection probability"
+    ],
+    "purpose": "Explain support effects and verify constant donor budget; small diagnostic captures are not independent quality evidence."
+  },
+  "budget": {
+    "estimatedWallMinutesAfterScenePreparation": [
+      15,
+      20
+    ],
+    "basis": "Prior native-resolution process wall times: reference about one minute, five quality arms about five minutes, three timing repetitions per arm about eight minutes, plus diagnostics and analysis.",
+    "storage": "Use one shared immutable runtime with isolated sampler variants; retain compact metrics, paired quality images and small diagnostics. Avoid duplicating full runtime trees.",
+    "runPolicy": "Authorized and executed on 2026-10-28; the preregistered design remains archived in the run directory."
+  },
+  "latestCompletedRun": {
+    "directory": "build\\lf-quilt-lambertian-support\\20261028",
+    "report": "build\\lf-quilt-lambertian-support\\20261028\\analysis\\report.html",
+    "summary": "build\\lf-quilt-lambertian-support\\20261028\\analysis\\summary.json",
+    "completedUTC": "2026-10-28T20:19:10.833800+00:00"
+  }
+}

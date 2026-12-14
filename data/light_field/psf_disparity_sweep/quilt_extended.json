@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "experiment": "digital-point-response-disparity-sweep",
+  "branches": ["rendered"],
+  "routes": ["quilt-nearest"],
+  "disparitiesQuiltPixelsPerView": [-5.5, -5, -4, -2, -1, -0.5, -0.25, 0, 0.25, 0.5, 1, 2, 4, 5, 5.5],
+  "includeReferenceCase": true,
+  "includeQuiltComparison": true,
+  "interlacedViewMode": "DiscreteNominal",
+  "reverseViews": true,
+  "filter": "Point",
+  "sourcePolicy": "fixed-world-diameter-and-radiance",
+  "positionPolicy": "fixed-central-projection",
+  "analyticAssignment": "nearest-per-channel",
+  "runtimeSourceRun": "D:/Falcor9-Benchmarks/psf-point-aligned-point-4096spp/20261120T225009594619Z",
+  "runtimeReuseRun": "D:/Falcor9-Benchmarks/psf-disparity-sweep/20261209T024147297890Z",
+  "pythonUserbase": "D:/Falcor9-Benchmarks/psf-disparity-sweep/20261209T024147297890Z/dependencies/python-userbase",
+  "analyticReferenceRun": "D:/Falcor9-Benchmarks/psf-analytic-point-nearest/20261121T231123393371Z",
+  "render": {
+    "sppPerFrame": 64,
+    "frames": 64,
+    "firstSeed": 1410000001,
+    "seedStride": 104729,
+    "warmupSeed": 901,
+    "timeoutSeconds": 7200
+  },
+  "storage": {"minimumFreeGiB": 8, "reserveGiB": 4, "budgetGiB": 2}
+}
